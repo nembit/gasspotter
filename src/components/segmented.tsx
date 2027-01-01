@@ -16,7 +16,7 @@ export function Segmented<T extends string | number>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex min-h-11 flex-1 items-center justify-center rounded-lg px-1 text-center text-[0.9375rem] font-medium text-muted has-checked:bg-surface has-checked:font-semibold has-checked:text-ink has-checked:shadow-sm"
+            className="flex min-h-11 flex-1 items-center justify-center rounded-lg px-1 text-center text-[0.9375rem] font-medium text-muted has-checked:bg-control-on has-checked:font-semibold has-checked:text-ink has-checked:shadow-sm"
           >
             <input
               type="radio"

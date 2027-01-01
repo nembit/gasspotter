@@ -9,13 +9,26 @@ const COLORS: Record<FreshnessLevel, string> = {
   unknown: "text-warn",
 };
 
-export function Freshness({ observedAt, now, onSign = false }: { observedAt: string | null; now: number; onSign?: boolean }) {
+export function Freshness({ observedAt, now, onSign = false, short = false }: {
+  observedAt: string | null;
+  now: number;
+  onSign?: boolean;
+  /** Drops the word "Updated" where space is tight. */
+  short?: boolean;
+}) {
   const { level, label } = getFreshness(observedAt, now);
   const Icon = ICONS[level];
   return (
     <span className={`inline-flex items-center gap-1 ${onSign ? "" : COLORS[level]}`}>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      {label}
+      {short && label.startsWith("Updated ") ? (
+        <span>
+          <span className="sr-only">Updated </span>
+          {label.slice("Updated ".length)}
+        </span>
+      ) : (
+        label
+      )}
     </span>
   );
 }

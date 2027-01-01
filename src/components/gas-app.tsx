@@ -49,7 +49,11 @@ export function GasApp({ mode, usingMockServer }: { mode: DataMode; usingMockSer
 
   const inRange = useMemo(() => (result ? withinRadius(result.stations, radius) : []), [result, radius]);
   const best = useMemo(() => pickBest(inRange, grade, now), [inRange, grade, now]);
-  const sorted = useMemo(() => sortStations(inRange, grade, sort), [inRange, grade, sort]);
+  // Sorted by price, the sign already is the first entry, so the list continues after it.
+  const listed = useMemo(
+    () => sortStations(inRange, grade, sort).filter((s) => sort === "distance" || s.id !== best?.station.id),
+    [inRange, grade, sort, best],
+  );
   const open = result?.stations.find((s) => s.id === openId) ?? null;
 
   const loading = busy === "searching" || (busy === "locating" && result !== null);
@@ -94,7 +98,7 @@ export function GasApp({ mode, usingMockServer }: { mode: DataMode; usingMockSer
         </main>
       ) : (
         <main className="mx-auto grid max-w-6xl gap-4 px-4 pt-4 pb-16 sm:px-6 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-8 lg:pt-6">
-          <h1 className="sr-only">Gas prices {result && `for ${result.origin.label}`}</h1>
+          <h1 className="sr-only">Gas prices{result && `: ${result.origin.label}`}</h1>
 
           <div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
             {result && !loading && (
@@ -125,10 +129,7 @@ export function GasApp({ mode, usingMockServer }: { mode: DataMode; usingMockSer
             <div className={editing && !loading ? "" : "hidden lg:block"}>{form(false)}</div>
 
             <Segmented legend="Fuel" hideLegend name="grade" options={GRADE_OPTIONS} value={grade} onChange={(grade) => update({ grade })} />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-              <Segmented legend="Distance in miles" name="radius" options={DISTANCE_OPTIONS} value={radius} onChange={(radius) => update({ radius })} />
-              <Segmented legend="Sort by" name="sort" options={SORT_OPTIONS} value={sort} onChange={(sort) => update({ sort })} />
-            </div>
+            <Segmented legend="Distance in miles" name="radius" options={DISTANCE_OPTIONS} value={radius} onChange={(radius) => update({ radius })} />
           </div>
 
           <div className="min-w-0 space-y-4" aria-busy={loading}>
@@ -143,9 +144,16 @@ export function GasApp({ mode, usingMockServer }: { mode: DataMode; usingMockSer
                 {best && <BestStation pick={best} grade={grade} now={now} onDetails={() => setOpenId(best.station.id)} />}
 
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-semibold">
-                    {inRange.length} {inRange.length === 1 ? "station" : "stations"} within {radius} mi
-                  </h2>
+                  <div>
+                    <h2 className="text-lg leading-tight font-semibold">
+                      {inRange.length} {inRange.length === 1 ? "station" : "stations"} within {radius} mi
+                    </h2>
+                    {result.mode === "live" && (
+                      <p className="text-sm text-muted">
+                        From <span translate="no" className="google-attribution">Google Maps</span>
+                      </p>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={search.refresh}
@@ -169,18 +177,14 @@ export function GasApp({ mode, usingMockServer }: { mode: DataMode; usingMockSer
                         No {GRADE_LABELS[grade].toLowerCase()} prices here right now. Try a longer distance or another fuel.
                       </p>
                     )}
-                    <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-                      {result.mode === "live" && (
-                        <p className="border-b border-line px-4 py-2 text-sm text-muted sm:px-5">
-                          Stations and prices from <span translate="no" className="google-attribution">Google Maps</span>
-                        </p>
-                      )}
-                      <ul className="divide-y divide-line">
-                        {sorted.map((station) => (
+                    <Segmented legend="Sort by" hideLegend name="sort" options={SORT_OPTIONS} value={sort} onChange={(sort) => update({ sort })} />
+                    {listed.length > 0 && (
+                      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+                        {listed.map((station) => (
                           <StationRow key={station.id} station={station} grade={grade} now={now} onDetails={() => setOpenId(station.id)} />
                         ))}
                       </ul>
-                    </div>
+                    )}
                   </>
                 )}
                 <CoverageNote
@@ -225,7 +229,10 @@ function DataBanner({ mode, usingMockServer }: { mode: DataMode; usingMockServer
 
 function ErrorNotice({ error, onRetry, children }: { error: ApiError; onRetry?: () => void; children?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView({ block: "nearest" }), [error]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a Promise here, which React would call as cleanup.
+    void box.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   return (
     <div ref={box} role="alert" className="flex scroll-mt-14 items-start gap-3 rounded-2xl border border-danger bg-surface p-4">
       <CircleAlert className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />

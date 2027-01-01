@@ -24,11 +24,14 @@ export function StationDialog({ station, reference, grade, now, preferences, onP
 
   useEffect(() => {
     const dialog = ref.current!;
+    const opener = document.activeElement as HTMLElement | null;
     dialog.showModal();
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = "";
       dialog.close();
+      // React has already detached the dialog, so the browser can't do this itself.
+      opener?.focus({ preventScroll: true });
     };
   }, []);
 
@@ -45,7 +48,7 @@ export function StationDialog({ station, reference, grade, now, preferences, onP
       className="sheet overflow-y-auto overscroll-contain bg-surface text-ink"
     >
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
-        <div className="flex items-start justify-between gap-3">
+        <div className="sticky top-0 -mx-5 -mt-5 flex items-start justify-between gap-3 bg-surface px-5 pt-5 pb-2 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
           <div className="min-w-0">
             <h2 id={titleId} className="text-xl leading-snug font-semibold">{station.name}</h2>
             {station.address && <p className="mt-0.5 text-muted">{station.address}</p>}
@@ -59,7 +62,7 @@ export function StationDialog({ station, reference, grade, now, preferences, onP
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-        <p className="mt-2 text-sm text-muted">
+        <p className="text-sm text-muted">
           About {formatMiles(station.distanceMiles)} in a straight line. The drive will be longer.
         </p>
         {station.status === "temporarily_closed" && (
@@ -108,7 +111,8 @@ export function StationDialog({ station, reference, grade, now, preferences, onP
           </p>
         )}
 
-        <div className="mt-5 grid grid-cols-2 gap-2">
+        <h3 className="mt-5 mb-2 font-semibold">Get directions</h3>
+        <div className="grid grid-cols-2 gap-2">
           <MapLink href={googleDirectionsUrl(station)} primary>Google Maps</MapLink>
           <MapLink href={appleDirectionsUrl(station)}>Apple Maps</MapLink>
         </div>

@@ -7,6 +7,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-control: var(--control);
+  --color-control-on: var(--control-on);
   --color-sign: var(--sign);
   --color-sign-ink: var(--sign-ink);
   --color-accent: var(--accent);

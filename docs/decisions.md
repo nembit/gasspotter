@@ -1,0 +1,33 @@
+# Decisions
+
+**Search 25 miles once, filter in the browser.** A Nearby Search costs the same at any radius and returns the nearest 20. Asking for the full 25 miles and filtering locally makes every later filter change free and instant.
+
+**The top pick must be reasonably fresh.** The green sign shows the lowest price that is at most three days old, from a station that isn't closed. An older, lower price still appears in the list, marked as outdated. Without this, a stale price would often win.
+
+**Live mode never shows demo data.** The mode comes from server settings. If live mode fails or has no key, the user sees an error.
+
+**Prices are whole numbers of mills** (thousandths of a dollar), so $3.299 is exactly 3299 and comparisons have no rounding error.
+
+**Source time and fetch time are separate fields.** An unknown source time shows as "Update time unknown" and is never replaced by the fetch time.
+
+**Non-USD prices are dropped.** Near the border Google returns Canadian stations priced per liter. Ranking those against per-gallon prices would be wrong.
+
+**No map yet.** Google content may only be shown on a Google map, which needs a second, browser-visible key.
+
+**Providers are swappable.** The UI only knows the types in `src/lib/types.ts`. A new source implements `FuelDataProvider` in `src/server/providers/types.ts`. Each price carries its source and whether it may be stored.
+
+**Coordinates go in request bodies**, not URLs, so they stay out of access logs. Device locations are never saved. Recent typed searches stay in the browser.
+
+**Cache Components is off** in `next.config.ts`, to rule out accidentally caching Google content.
+
+## Layout
+
+```
+src/config/brand.ts      name and colors
+src/lib/                 types and pure logic: prices, ranking, freshness, savings
+src/server/              settings, limits, place lookup, providers
+src/app/api/stations/    the one API endpoint
+src/components/          interface
+scripts/                 mock Google server, live check, icons
+tests/                   automated tests
+```

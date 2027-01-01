@@ -13,12 +13,12 @@ export function StationRow({ station, grade, now, onDetails }: {
 }) {
   const price = station.prices[grade];
   return (
-    <li className="relative flex items-center gap-3 px-4 py-3.5 hover:bg-page/60 sm:gap-5 sm:px-5">
-      <div className="w-[5.25rem] shrink-0">
+    <li className="relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-page/60 sm:gap-5 sm:px-5">
+      <div className="w-[5.5rem] shrink-0">
         {price ? (
-          <Price mills={price.priceMills} className="text-[2.375rem]" />
+          <Price mills={price.priceMills} className="text-[2.25rem]" />
         ) : (
-          <span className="text-sm leading-tight text-muted">Price unavailable</span>
+          <span className="block text-sm leading-tight text-muted">Price unavailable</span>
         )}
       </div>
       <div className="min-w-0 flex-1">
@@ -31,7 +31,7 @@ export function StationRow({ station, grade, now, onDetails }: {
         {station.address && <p className="truncate text-sm text-muted">{station.address}</p>}
         <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm">
           <span>{formatMiles(station.distanceMiles)}</span>
-          {price && <Freshness observedAt={price.observedAt} now={now} />}
+          {price && <Freshness observedAt={price.observedAt} now={now} short />}
           {station.status === "temporarily_closed" && <span className="font-medium text-warn">Temporarily closed</span>}
         </p>
       </div>
