@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
+import { isApiError, postSearch } from "./api";
 import type { LatLng } from "./geo";
 import { applyReport } from "./reports";
 import { mergeStations } from "./stations";
-import type { ApiError, CommunityReport, ErrorCode, FuelGrade, SearchRequest, SearchResult } from "./types";
+import type { ApiError, CommunityReport, ErrorCode, FuelGrade, SearchResult } from "./types";
 
 export type Busy = "locating" | "searching" | "refreshing" | "widening";
 
@@ -57,7 +58,7 @@ export function useStationSearch(onFound: (result: SearchResult, kind: SearchKin
       void run(
         "searching",
         async () => {
-          const found = await post({ query });
+          const found = await postSearch({ query });
           setResult(found);
           setWideRadius(0);
           setAccuracyMiles(null);
@@ -74,7 +75,7 @@ export function useStationSearch(onFound: (result: SearchResult, kind: SearchKin
       void run(
         "refreshing",
         async () => {
-          const found = await post({ lat: center.lat, lng: center.lng });
+          const found = await postSearch({ lat: center.lat, lng: center.lng });
           setResult(found);
           setWideRadius(0);
           setAccuracyMiles(null);
@@ -93,7 +94,7 @@ export function useStationSearch(onFound: (result: SearchResult, kind: SearchKin
         async () => {
           const { coords } = await locate();
           setBusy("searching");
-          const found = await post({ lat: coords.latitude, lng: coords.longitude });
+          const found = await postSearch({ lat: coords.latitude, lng: coords.longitude });
           setResult(found);
           setWideRadius(0);
           setAccuracyMiles(coords.accuracy / 1609.344);
@@ -112,7 +113,7 @@ export function useStationSearch(onFound: (result: SearchResult, kind: SearchKin
       void run(
         "refreshing",
         async () => {
-          setResult({ ...(await post({ lat: origin.lat, lng: origin.lng })), origin });
+          setResult({ ...(await postSearch({ lat: origin.lat, lng: origin.lng })), origin });
           setWideRadius(0);
         },
         again,
@@ -128,7 +129,7 @@ export function useStationSearch(onFound: (result: SearchResult, kind: SearchKin
       void run(
         "widening",
         async () => {
-          const wide = await post({ lat: origin.lat, lng: origin.lng, scope: "wide", radiusMiles });
+          const wide = await postSearch({ lat: origin.lat, lng: origin.lng, scope: "wide", radiusMiles });
           // Keep the original coverage: it says how far the complete part reaches.
           setResult({ ...result, stations: mergeStations(result.stations, wide.stations) });
           setWideRadius(radiusMiles);
@@ -156,22 +157,6 @@ export function useStationSearch(onFound: (result: SearchResult, kind: SearchKin
   };
 }
 
-async function post(request: SearchRequest): Promise<SearchResult> {
-  let response: Response;
-  try {
-    response = await fetch("/api/stations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(request),
-    });
-  } catch {
-    throw { code: "offline", message: "Can’t reach the server. Check your connection, then try again." } satisfies ApiError;
-  }
-  const body = await response.json().catch(() => null);
-  if (response.ok && body) return body;
-  throw isApiError(body?.error) ? body.error : new Error("Unexpected response");
-}
-
 function locate(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(GEO_ERRORS.unsupported);
@@ -181,8 +166,4 @@ function locate(): Promise<GeolocationPosition> {
       maximumAge: 5 * 60_000,
     });
   });
-}
-
-function isApiError(value: unknown): value is ApiError {
-  return typeof value === "object" && value !== null && "code" in value && "message" in value && !(value instanceof Error);
 }

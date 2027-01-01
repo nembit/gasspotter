@@ -2,6 +2,7 @@
 import { ChevronDown, ChevronUp, CircleAlert, EyeOff, MapPin, RefreshCw, Scale, SlidersHorizontal, Star, Target, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { brand } from "@/config/brand";
+import { withBase } from "@/lib/base-path";
 import { formatMiles } from "@/lib/geo";
 import type { MapConfig } from "@/lib/map/types";
 import { formatPrice } from "@/lib/price";
@@ -140,7 +141,7 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
   const changeView = (next: View) => {
     setView(next);
     // Keeps the screen across a reload without adding to the Back history.
-    window.history.replaceState(null, "", next === "map" ? "/" : `/?view=${next}`);
+    window.history.replaceState(null, "", withBase(next === "map" ? "/" : `/?view=${next}`));
   };
   const toggleCompare = (station: Station) => {
     const ids = compared.map((s) => s.id);

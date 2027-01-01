@@ -134,7 +134,7 @@ describe("report endpoint", () => {
     await rm(dir, { recursive: true, force: true });
   });
   const send = async (body: unknown, headers: Record<string, string> = {}) => {
-    const { POST } = await import("@/app/api/reports/route");
+    const { POST } = await import("@/app/api/reports/route.server");
     return POST(new Request("http://localhost/api/reports", { method: "POST", headers, body: JSON.stringify(body) }));
   };
   const good = { stationId: "demo:40.9461,-73.8669", grade: "regular", priceMills: 3099 };

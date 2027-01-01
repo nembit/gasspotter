@@ -42,6 +42,8 @@
 
 **Coordinates go in request bodies**, not URLs, so they stay out of access logs. Device locations are never saved. Recent typed searches stay in the browser.
 
+**One codebase, two builds.** `NEXT_PUBLIC_STATIC_DEMO=1` makes a site with no server for GitHub Pages. It is always demo mode. Files named `*.server.ts` belong to the normal build and `*.static.tsx` to the static one (`pageExtensions` in `next.config.ts`). `src/static/demo-api.ts` runs the server's own search code in the browser, so results match.
+
 **Cache Components is off** in `next.config.ts`, to rule out accidentally caching Google content.
 
 ## Layout
@@ -51,6 +53,7 @@ src/config/brand.ts      name and colors
 src/lib/                 types and pure logic: prices, ranking, freshness, savings
 src/lib/map/             the two maps and price tag placement
 src/server/              settings, limits, place lookup, providers, report storage
+src/static/              the demo site without a server
 src/app/api/stations/    station search
 src/app/api/reports/     driver price reports
 src/components/          screens

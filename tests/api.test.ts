@@ -3,7 +3,7 @@ import type { SearchResult, Station } from "@/lib/types";
 
 /** Fresh module state per test: the route keeps its provider and rate limiter in memory. */
 async function post(body: unknown, headers: Record<string, string> = {}) {
-  const { POST } = await import("@/app/api/stations/route");
+  const { POST } = await import("@/app/api/stations/route.server");
   const response = await POST(new Request("http://localhost/api/stations", {
     method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body),
   }));

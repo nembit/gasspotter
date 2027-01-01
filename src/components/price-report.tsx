@@ -1,9 +1,10 @@
 "use client";
 import { Users } from "lucide-react";
 import { useState } from "react";
+import { isApiError, IS_STATIC, postReport } from "@/lib/api";
 import { getFreshness } from "@/lib/freshness";
 import { formatPrice } from "@/lib/price";
-import { FUEL_GRADES, GRADE_LABELS, type ApiError, type CommunityReport, type FuelGrade, type Station } from "@/lib/types";
+import { FUEL_GRADES, GRADE_LABELS, type CommunityReport, type FuelGrade, type Station } from "@/lib/types";
 import { GRADE_OPTIONS } from "./fill-up-dialog";
 import { Button } from "./ui/button";
 import { PriceField } from "./ui/field";
@@ -33,14 +34,7 @@ export function PriceReport({ station, initialGrade, now, onReported }: {
     setSending(true);
     setMessage(null);
     try {
-      const response = await fetch("/api/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stationId: station.id, grade, priceMills }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw body.error as ApiError;
-      const saved = body as CommunityReport;
+      const saved = await postReport(station.id, grade, priceMills);
       onReported(grade, saved);
       setOpen(false);
       setMills(null);
@@ -49,11 +43,12 @@ export function PriceReport({ station, initialGrade, now, onReported }: {
         error: false,
         text: saved.confirmed && saved.mine
           ? "Thanks. Other drivers agree, so this price now counts in the rankings."
-          : "Thanks. Your report is showing. It counts in the rankings once another driver agrees.",
+          : IS_STATIC
+            ? "Thanks. This demo site has no server, so only you can see your report."
+            : "Thanks. Your report is showing. It counts in the rankings once another driver agrees.",
       });
     } catch (e) {
-      const known = e as Partial<ApiError>;
-      setMessage({ error: true, text: known.code && known.message ? known.message : "Your report wasn’t sent. Check your connection and try again." });
+      setMessage({ error: true, text: isApiError(e) ? e.message : "Your report wasn’t sent. Check your connection and try again." });
     } finally {
       setSending(false);
     }

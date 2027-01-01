@@ -2,6 +2,8 @@
 
 A map of gas prices near you, built for phones first. Phase 1 prototype.
 
+**Demo: https://nembit.github.io/gasspotter/** (made-up stations and prices)
+
 Out of the box it runs in **demo mode** with fictional stations and prices. Add a Google Maps key to switch to live data.
 
 > Live prices have **not** been verified yet. The Google integration follows the current docs and passes tests against mocked responses, but no real request has been made. The Google version of the map has only been tested as far as loading Google's script and handling a rejected key.
@@ -23,10 +25,15 @@ Try `10701`, `Austin, TX` or `Chicago`. Any US ZIP code or city works in demo mo
 | --- | --- |
 | `npm run dev` | Development server |
 | `npm run build` then `npm start` | Production build and server |
+| `npm run build:static -- /gasspotter` | Demo site without a server, written to `out/` |
 | `npm test` | Automated tests |
 | `npm run lint`, `npm run typecheck` | Static checks |
 | `npm run mock:google` | Local stand-in for Google's APIs |
 | `npm run check:live` | One real search, to check whether your key returns fuel prices |
+
+## The demo on GitHub Pages
+
+Every push to `main` is tested and published by `.github/workflows/pages.yml`. GitHub Pages can't run a server, so that build runs the demo data in the browser. It can't show live prices, because a Google key would be visible to everyone, and price reports are seen only by the person who made them. Live prices need the normal server build.
 
 ## Connect a Google Maps Demo Key
 

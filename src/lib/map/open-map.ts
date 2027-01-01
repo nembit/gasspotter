@@ -1,5 +1,6 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import { withBase } from "../base-path";
 import { boundsAround, type CreateMap } from "./types";
 
 // OpenStreetMap data served by OpenFreeMap: no key and no usage fee.
@@ -9,7 +10,7 @@ const STYLES = {
 };
 
 export const createOpenMap: CreateMap = async (container, { dark, onSettle }) => {
-  setWorkerUrl("/vendor/maplibre-gl-worker.mjs");
+  setWorkerUrl(withBase("/vendor/maplibre-gl-worker.mjs"));
 
   const map = new MapLibreMap({
     container,
