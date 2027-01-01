@@ -3,9 +3,9 @@ import { X } from "lucide-react";
 import { directionsUrl } from "@/lib/directions";
 import { formatMiles } from "@/lib/geo";
 import { formatDollars } from "@/lib/price";
-import { tripCost, type Trip } from "@/lib/stations";
 import { FUEL_GRADES, GRADE_LABELS, type FuelGrade, type Station } from "@/lib/types";
 import { useSettings } from "@/lib/user-data";
+import { driveTo, formatMinutes, tripCost, type Trip } from "@/lib/worth";
 import { Freshness } from "./freshness";
 import { Price } from "./price";
 import { buttonStyle, IconButton } from "./ui/button";
@@ -72,6 +72,10 @@ export function CompareDialog({ stations, grade, trip, now, onRemove, onClose }:
               {stations.map((s) => <td key={s.id} className={`${cell} ${mark(s.distanceMiles === nearest)}`}>{formatMiles(s.distanceMiles)}</td>)}
             </tr>
             <tr>
+              <th scope="row" className={`${cell} text-sm font-normal text-muted`}>Drive, one way</th>
+              {stations.map((s) => <td key={s.id} className={`${cell} text-sm`}>About {formatMinutes(driveTo(s.distanceMiles, trip.traffic).minutes)}</td>)}
+            </tr>
+            <tr>
               <th scope="row" className={`${cell} text-sm font-normal text-muted`}>Price age</th>
               {stations.map((s) => (
                 <td key={s.id} className={`${cell} text-sm`}>
@@ -80,7 +84,7 @@ export function CompareDialog({ stations, grade, trip, now, onRemove, onClose }:
               ))}
             </tr>
             <tr>
-              <th scope="row" className={`${cell} text-sm font-normal text-muted`}>{trip.gallons} gal with the drive</th>
+              <th scope="row" className={`${cell} text-sm font-normal text-muted`}>{trip.gallons} gal, drive{trip.hourMills > 0 && " and time"}</th>
               {stations.map((s, i) => (
                 <td key={s.id} className={`${cell} tabular-nums ${mark(totals[i] === bestTotal)}`}>
                   {Number.isFinite(totals[i]) ? formatDollars(totals[i]) : "–"}

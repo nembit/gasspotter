@@ -1,4 +1,5 @@
 import { isPlausiblePrice } from "./reports";
+import { TRAFFIC, type Traffic } from "./worth";
 
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -13,9 +14,12 @@ export interface Settings {
   targetMills: number | null;
   /** Monthly gas budget in whole dollars. */
   budget: number | null;
+  /** What an hour of driving is worth to them, in dollars. Zero leaves time out. */
+  hourDollars: number;
+  traffic: Traffic;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: "system", mapApp: "google", targetMills: null, budget: null };
+export const DEFAULT_SETTINGS: Settings = { theme: "system", mapApp: "google", targetMills: null, budget: null, hourDollars: 20, traffic: "normal" };
 
 export function parseSettings(raw: unknown): Settings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -24,6 +28,8 @@ export function parseSettings(raw: unknown): Settings {
     mapApp: MAP_APPS.find((m) => m === r.mapApp) ?? "google",
     targetMills: typeof r.targetMills === "number" && isPlausiblePrice(r.targetMills) ? r.targetMills : null,
     budget: typeof r.budget === "number" && r.budget > 0 && r.budget < 100_000 ? r.budget : null,
+    hourDollars: typeof r.hourDollars === "number" && r.hourDollars >= 0 && r.hourDollars < 1000 ? r.hourDollars : DEFAULT_SETTINGS.hourDollars,
+    traffic: TRAFFIC.find((t) => t === r.traffic) ?? "normal",
   };
 }
 

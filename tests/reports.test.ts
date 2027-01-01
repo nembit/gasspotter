@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyReport, parseReportedPrice, summarizeReports, type StoredReport } from "@/lib/reports";
-import { pickBest, sortStations, tripCost } from "@/lib/stations";
+import { pickBest, sortStations } from "@/lib/stations";
+import { tripCost, type Trip } from "@/lib/worth";
 import { ReportStore } from "@/server/report-store";
 import { hoursAgo, NOW, price, station } from "./helpers";
 
@@ -68,9 +69,9 @@ describe("applying reports to a station", () => {
 describe("best value", () => {
   const near = station("near", 1, 3199);
   const far = station("far", 20, 3099);
-  const trip = { gallons: 12, mpg: 25 };
+  const trip: Trip = { gallons: 12, mpg: 25, traffic: "normal", hourMills: 0 };
   it("counts gas for the round trip", () => {
-    expect(tripCost(near, "regular", trip)).toBe(Math.round(3199 * (12 + 2 / 25)));
+    expect(tripCost(near, "regular", trip)).toBe(Math.round(3199 * (12 + 2.6 / 25)));
     expect(tripCost(station("x", 1), "regular", trip)).toBe(Infinity);
   });
   it("can prefer a nearer, pricier station, and puts unpriced ones last", () => {

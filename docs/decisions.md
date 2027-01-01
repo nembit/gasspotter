@@ -24,7 +24,11 @@
 
 **Reports store a station ID and what the driver typed**, never Google's names, locations or prices. Demo, mock and live reports are kept in separate files.
 
-**Best value** is price × (gallons to buy + gallons burned on a straight-line round trip). It undercounts real driving, and the app says so.
+**Worth the drive** compares a station with the nearest one: saving at the pump − gas for the extra miles − extra minutes × the value of an hour. Above +$1 is worth it, below −$1 is not, and in between is a close call, because the estimates are rougher than that. A drive that loses money is never worth it. The money and minutes are always shown, so drivers can decide for themselves.
+
+Its defaults can all be changed. An hour is worth $20, close to the US DOT's $21.80 for local personal travel ([Caltrans comparison, 2026](https://dot.ca.gov/-/media/dot-media/programs/transportation-planning/documents/division-transportation-planning/transportation-economics/cal-bc-federal-comparison-of-value-matrix-2026-a11y.pdf)). Roads are 1.3 times the straight line, a common rule of thumb; [measured US figures](https://arxiv.org/abs/1708.00836) run from under 1.2 in grid cities to over 1.5 in some suburbs. Speeds of 35, 25 and 15 mph for light, normal and heavy traffic are our own assumptions. Live traffic needs a paid routing service, so drivers can type in the minutes their maps app shows.
+
+**Best value** ranks by the same costs: gas bought, gas burned on the round trip, and time.
 
 **Saved stations are IDs only**, so nothing from Google is kept beyond what its terms allow.
 

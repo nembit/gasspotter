@@ -23,6 +23,7 @@ import { Modal } from "./ui/modal";
 import { Segmented } from "./ui/segmented";
 import { Select } from "./ui/select";
 import { toast } from "./ui/toast";
+import { TripFields } from "./worth-it";
 
 const THEME_OPTIONS = [
   { value: "system", label: "Automatic" },
@@ -62,6 +63,10 @@ export function SettingsView({ now }: { now: number }) {
                 hint="Shown in your car log"
               />
             </div>
+          </Card>
+          <Card title="Is it worth the drive?" hint="What each station is judged by, compared with the nearest one">
+            <TripFields name="settings-traffic" />
+            <p className="mt-3 text-sm text-muted">Your time is what an hour of driving is worth to you. Set it to 0 to count only money.</p>
           </Card>
           <Card title="App">
             <div className="space-y-4">

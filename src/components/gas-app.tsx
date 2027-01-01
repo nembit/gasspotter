@@ -10,7 +10,8 @@ import { formatPrice } from "@/lib/price";
 import { KEYS } from "@/lib/backup";
 import { applyFilters, areaPrices, countFilters, NO_FILTERS } from "@/lib/filters";
 import { parseRecents, type Preferences } from "@/lib/preferences";
-import { nearestPriced, pickBest, radiusToReach, sortStations, tripCost, withinRadius } from "@/lib/stations";
+import { nearestPriced, pickBest, radiusToReach, sortStations, withinRadius } from "@/lib/stations";
+import { tripCost, worthOver } from "@/lib/worth";
 import {
   GRADE_LABELS, MAX_RADIUS_MILES, RADIUS_OPTIONS,
   type ApiError, type DataMode, type SearchResult, type Station,
@@ -37,9 +38,9 @@ import { StationRow } from "./station-row";
 import { ToolsView } from "./tools-view";
 import { Button, Chip, IconButton } from "./ui/button";
 import { CARD } from "./ui/card";
-import { NumberField } from "./ui/field";
 import { Segmented } from "./ui/segmented";
 import { toast, Toaster } from "./ui/toast";
+import { TripFields, useTrip } from "./worth-it";
 
 const DISTANCE_OPTIONS = RADIUS_OPTIONS.map((value) => ({
   value,
@@ -137,9 +138,15 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
   const onTarget = settings.targetMills === null || grade !== "regular"
     ? 0
     : inRange.filter((s) => (s.prices.regular?.priceMills ?? Infinity) <= settings.targetMills!).length;
-  const { gallons, mpg } = preferences;
-  const trip = useMemo(() => (sort === "value" ? { gallons, mpg } : null), [sort, gallons, mpg]);
+  const { gallons, mpg, traffic, hourMills } = useTrip();
+  const myTrip = useMemo(() => ({ gallons, mpg, traffic, hourMills }), [gallons, mpg, traffic, hourMills]);
+  const trip = sort === "value" ? myTrip : null;
+  /** Where the driver would otherwise go: the nearest station they haven't filtered out. */
+  const nearest = useMemo(() => nearestPriced(matching, grade), [matching, grade]);
   const best = useMemo(() => pickBest(inRange, grade, now, trip ?? undefined), [inRange, grade, now, trip]);
+  const bestWorth = best && worthOver(best.station, nearest, grade, myTrip);
+  /** Offered when the lowest price isn't worth the trip. */
+  const betterValue = useMemo(() => pickBest(inRange, grade, now, myTrip)?.station ?? null, [inRange, grade, now, myTrip]);
   // Unless sorted by distance, the sign already is the first entry, so the list continues after it.
   const listed = useMemo(
     () => sortStations(inRange, grade, sort, trip ?? undefined).filter((s) => sort === "distance" || s.id !== best?.station.id),
@@ -266,7 +273,7 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
                 <>
                   <p className="sr-only" role="status">{summarize(inRange, best?.station ?? null, grade, radius, trip !== null)}</p>
                   {best ? (
-                    <BestStation pick={best} grade={grade} now={now} trip={trip} onDetails={() => setOpenId(best.station.id)} />
+                    <BestStation pick={best} grade={grade} now={now} trip={trip} worth={bestWorth} onDetails={() => setOpenId(best.station.id)} />
                   ) : inRange.length === 0 && nearby.length > 0 ? (
                     <div className={`${CARD} p-5`}>
                       <p className="text-lg font-semibold">No stations match</p>
@@ -308,6 +315,14 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
                         {onTarget} {onTarget === 1 ? "station is" : "stations are"} at or under your {formatPrice(settings.targetMills!)} target
                       </p>
                     )}
+                    {bestWorth?.verdict === "not" && betterValue && betterValue.id !== best?.station.id && (
+                      <button type="button" onClick={() => setOpenId(betterValue.id)} className={`${CARD} block w-full p-4 text-left transition-colors hover:bg-page/60`}>
+                        <span className="block text-sm text-muted">Better value for you, counting the drive</span>
+                        <span className="mt-0.5 block font-semibold">
+                          {betterValue.name}, {formatPrice(betterValue.prices[grade]!.priceMills)}, {formatMiles(betterValue.distanceMiles)}
+                        </span>
+                      </button>
+                    )}
                     {area && <AreaPricesStrip area={area} grade={grade} bestId={best?.station.id ?? null} />}
                     <Segmented legend="Distance in miles" name="radius" options={DISTANCE_OPTIONS} value={radius} onChange={setRadius} />
 
@@ -341,11 +356,8 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
                     )}
                     {trip && inRange.length > 0 && (
                       <div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <NumberField label="Gallons to buy" unit="gal" value={gallons} onChange={(gallons) => update({ gallons })} />
-                          <NumberField label="Your MPG" value={mpg} onChange={(mpg) => update({ mpg })} />
-                        </div>
-                        <p className="mt-2 text-sm text-muted">Counts the gas for a straight-line trip there and back. Real drives are longer.</p>
+                        <TripFields name="list-traffic" />
+                        <p className="mt-2 text-sm text-muted">Ranked by the gas you buy, the gas you burn getting there and back, and your time. Set your time to 0 to leave it out.</p>
                       </div>
                     )}
                     {nearby.length > 0 && (
@@ -377,7 +389,7 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
                     {rows.length > 0 && (
                       <ul className={`${CARD} divide-y divide-line overflow-hidden`}>
                         {rows.map((station) => (
-                          <StationRow key={station.id} station={station} grade={grade} now={now} saved={savedIds.includes(station.id)} average={area?.average ?? null} tripMills={trip && tripCost(station, grade, trip)} onDetails={() => setOpenId(station.id)} />
+                          <StationRow key={station.id} station={station} grade={grade} now={now} saved={savedIds.includes(station.id)} average={area?.average ?? null} tripMills={trip && tripCost(station, grade, trip)} worth={worthOver(station, nearest, grade, myTrip)} onDetails={() => setOpenId(station.id)} />
                         ))}
                       </ul>
                     )}
@@ -393,7 +405,7 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
                       widening={busy === "widening"}
                       onWiden={() => search.widen(radius)}
                     />
-                    <p className="text-sm text-muted">Distances are straight-line estimates. Check the price at the pump before you fill up.</p>
+                    <p className="text-sm text-muted">{nearest && `“Worth the drive” compares each station with ${nearest.name}, the nearest one. `}Distances are straight lines and drive times are estimates. Check the price at the pump before you fill up.</p>
                   </div>
                 </>
               )}
@@ -403,7 +415,7 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
 
         {hasMap && (
           // Stops above the collapsed sheet, so the map's credits are never covered.
-          <div className={`absolute inset-x-0 top-0 lg:static lg:relative lg:flex-1 ${started ? "bottom-[13.25rem] lg:bottom-0" : "bottom-0"}`}>
+          <div className={`absolute inset-x-0 top-0 lg:static lg:relative lg:flex-1 ${started ? "bottom-[15rem] lg:bottom-0" : "bottom-0"}`}>
             <StationMap
               config={mapConfig}
               dark={dark}
@@ -443,7 +455,7 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
         <CompareDialog
           stations={compared}
           grade={grade}
-          trip={{ gallons, mpg }}
+          trip={myTrip}
           now={now}
           onRemove={(id) => {
             setComparedIds(comparedIds.filter((x) => x !== id));
@@ -460,10 +472,9 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
         <StationDialog
           station={open}
           listed={search.result!.stations.find((s) => s.id === open.id) ?? open}
-          reference={nearestPriced(result!.stations, grade)}
+          reference={nearest}
           grade={grade}
           now={now}
-          preferences={preferences}
           area={area}
           saved={savedIds.includes(open.id)}
           comparing={comparedIds.includes(open.id)}
@@ -475,7 +486,6 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
             setSavedIds(savedIds.includes(open.id) ? savedIds.filter((id) => id !== open.id) : [open.id, ...savedIds].slice(0, 200))
           }
           onReported={(grade, report) => search.addReport(open.id, grade, report)}
-          onPreferences={setPreferences}
           onClose={() => setOpenId(null)}
         />
       )}
@@ -548,7 +558,7 @@ function Sheet({ floating, open, onOpen, busy, children }: {
       className={`flex min-h-0 flex-col lg:flex-1 ${
         floating
           ? `max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:rounded-t-2xl max-lg:bg-page max-lg:shadow-[0_-6px_24px_rgb(0_0_0/0.18)] max-lg:transition-[height] max-lg:duration-200 motion-reduce:transition-none ${
-              open ? "max-lg:h-[calc(100%-8.75rem)]" : "max-lg:h-[13.5rem]"
+              open ? "max-lg:h-[calc(100%-8.75rem)]" : "max-lg:h-[15.25rem]"
             }`
           : "max-lg:flex-1"
       }`}

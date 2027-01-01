@@ -5,7 +5,6 @@ import { distanceMiles, formatMiles } from "@/lib/geo";
 import { pickLabels } from "@/lib/map/labels";
 import { DEFAULT_PREFERENCES, parsePreferences, parseRecents } from "@/lib/preferences";
 import { formatDollars, formatPrice, splitPrice } from "@/lib/price";
-import { netSavings } from "@/lib/savings";
 import { mergeStations, nearestPriced, pickBest, radiusToReach, sortStations, withinRadius } from "@/lib/stations";
 import { hoursAgo, NOW, price, station } from "./helpers";
 
@@ -86,17 +85,6 @@ describe("ranking", () => {
     const merged = mergeStations([station("a", 1, 3000), station("b", 2)], [station("a", 1, 2900), station("c", 3)]);
     expect(ids(merged)).toEqual(["a", "b", "c"]);
     expect(merged[0].prices.regular?.priceMills).toBe(2900);
-  });
-});
-
-describe("net savings", () => {
-  it("matches the worked example in the project brief", () => {
-    const r = netSavings({ referenceMills: 3290, priceMills: 2990, gallons: 15, extraMiles: 6, mpg: 25 })!;
-    expect([r.grossMills, r.extraFuelMills, r.netMills].map(formatDollars)).toEqual(["$4.50", "$0.79", "$3.71"]);
-  });
-  it("can be negative, and refuses impossible inputs", () => {
-    expect(netSavings({ referenceMills: 3290, priceMills: 3280, gallons: 10, extraMiles: 20, mpg: 20 })!.netMills).toBeLessThan(0);
-    expect(netSavings({ referenceMills: 3290, priceMills: 3280, gallons: 10, extraMiles: 20, mpg: 0 })).toBeNull();
   });
 });
 

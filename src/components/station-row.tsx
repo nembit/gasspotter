@@ -7,19 +7,23 @@ import { formatMiles } from "@/lib/geo";
 import { formatDollars, formatPrice } from "@/lib/price";
 import type { FuelGrade, Station } from "@/lib/types";
 import { useNotes, useSettings } from "@/lib/user-data";
+import type { Worth } from "@/lib/worth";
 import { Freshness } from "./freshness";
 import { Price } from "./price";
 import { buttonStyle } from "./ui/button";
+import { WorthLine } from "./worth-it";
 
-export function StationRow({ station, grade, now, saved, average, tripMills, onDetails }: {
+export function StationRow({ station, grade, now, saved, average, tripMills, worth, onDetails }: {
   station: Station;
   grade: FuelGrade;
   now: number;
   saved: boolean;
   /** Average price around here, when there are enough stations for one. */
   average: number | null;
-  /** Total for the fill-up including the drive, when ranking by value. */
+  /** Total for the fill-up including the drive and time, when ranking by value. */
   tripMills: number | null;
+  /** Compared with the nearest station. Null for the nearest itself, or without a price. */
+  worth: Worth | null;
   onDetails: () => void;
 }) {
   const [{ targetMills, mapApp }] = useSettings();
@@ -58,6 +62,7 @@ export function StationRow({ station, grade, now, saved, average, tripMills, onD
           {price && <Freshness observedAt={price.observedAt} now={now} short />}
           {station.status === "temporarily_closed" && <span className="font-medium text-warn">Temporarily closed</span>}
         </p>
+        {worth && <div className="mt-1"><WorthLine worth={worth} /></div>}
         {station.discountMills !== undefined && price && (
           <p className="flex items-center gap-1 text-sm text-accent">
             <Tag className="size-3.5 shrink-0" aria-hidden="true" />
@@ -84,7 +89,7 @@ export function StationRow({ station, grade, now, saved, average, tripMills, onD
           </p>
         )}
         {tripMills !== null && Number.isFinite(tripMills) && (
-          <p className="text-sm font-medium">{formatDollars(tripMills)} with the drive</p>
+          <p className="text-sm font-medium">{formatDollars(tripMills)} all in</p>
         )}
         {report && (fromDrivers || report.priceMills !== price?.priceMills) && (
           <p className="flex items-center gap-1 text-sm text-accent">

@@ -91,11 +91,11 @@ Edit `src/config/brand.ts`. For the icons, edit the color in `scripts/make-icons
 
 **Map**
 - Price tags, "Search this area", a pull-up station list, and search by device location, ZIP, city or address
-- Four fuel grades, 1–25 mile distance, sorting by price, distance or best value (price plus gas for the trip)
+- Four fuel grades, 1–25 mile distance, sorting by price, distance or best value (gas, the drive and your time)
 - Filters for name, highest price, outdated prices, missing prices and closed stations
 - Price range and average for the area, and how each station compares
 - Saved and hidden stations, personal notes, side-by-side comparison of up to three
-- Directions in Google Maps, Apple Maps or Waze, sharing, and a "worth the drive?" calculator
+- Directions in Google Maps, Apple Maps or Waze, sharing, and a "worth the drive?" verdict on every station, from the saving, extra miles, extra minutes, traffic and what your time is worth
 - Price reports from drivers
 
 **Trip planner** (demo mode only)
@@ -127,7 +127,7 @@ It can be installed, and opens offline in production builds. Offline, the car lo
 - Saved stations, notes, fill-ups and settings stay in one browser. Clearing it deletes them, so save a backup from Settings.
 - Saved stations appear only when they're in the current search results.
 - The target price only marks stations in your searches. Nothing is sent when prices drop.
-- Distances are straight lines, not driving distances.
+- Distances are straight lines. Drive times are estimates from distance and the traffic level you pick, not live traffic.
 - Google doesn't separate cash, credit and member prices.
 - The ZIP table dates from 2024 or earlier, so very new ZIP codes may be missing.
 - A price counts as outdated after 3 days. That cutoff is a judgment call, set in `src/lib/freshness.ts`.

@@ -1,5 +1,6 @@
 import { getFreshness } from "./freshness";
 import { RADIUS_OPTIONS, type FuelGrade, type RadiusMiles, type SortMode, type Station } from "./types";
+import { tripCost, type Trip } from "./worth";
 
 export function withinRadius(stations: Station[], radiusMiles: number): Station[] {
   return stations.filter((s) => s.distanceMiles <= radiusMiles);
@@ -9,17 +10,6 @@ export function withinRadius(stations: Station[], radiusMiles: number): Station[
 export function radiusToReach(stations: Station[]): RadiusMiles | null {
   const nearest = Math.min(...stations.map((s) => s.distanceMiles));
   return RADIUS_OPTIONS.find((r) => nearest <= r) ?? null;
-}
-
-export interface Trip {
-  gallons: number;
-  mpg: number;
-}
-
-/** Cost in mills of filling up, plus gas for a straight-line round trip. Infinity without a price. */
-export function tripCost(station: Station, grade: FuelGrade, { gallons, mpg }: Trip): number {
-  const price = station.prices[grade]?.priceMills;
-  return price === undefined ? Infinity : Math.round(price * (gallons + (2 * station.distanceMiles) / mpg));
 }
 
 export function sortStations(stations: Station[], grade: FuelGrade, sort: SortMode, trip?: Trip): Station[] {

@@ -5,20 +5,19 @@ import { isMembersOnly } from "@/lib/discounts";
 import { directionsUrl, googleDirectionsUrl } from "@/lib/directions";
 import { versusAverage, type AreaPrices } from "@/lib/filters";
 import { formatMiles } from "@/lib/geo";
-import type { Preferences } from "@/lib/preferences";
 import { MAP_APP_NAMES, MAP_APPS } from "@/lib/settings";
 import { FUEL_GRADES, GRADE_LABELS, type CommunityReport, type FuelGrade, type Station } from "@/lib/types";
 import { useNotes, useSettings } from "@/lib/user-data";
 import { Freshness } from "./freshness";
 import { Price } from "./price";
 import { PriceReport } from "./price-report";
-import { SavingsCalculator } from "./savings-calculator";
 import { Button, buttonStyle, IconButton } from "./ui/button";
 import { TextArea } from "./ui/field";
 import { Modal } from "./ui/modal";
 import { toast } from "./ui/toast";
+import { WorthCalculator } from "./worth-it";
 
-export function StationDialog({ station, listed, reference, area, grade, now, preferences, saved, comparing, onToggleSaved, onToggleCompare, onLog, onDiscount, onHide, onReported, onPreferences, onClose }: {
+export function StationDialog({ station, listed, reference, area, grade, now, saved, comparing, onToggleSaved, onToggleCompare, onLog, onDiscount, onHide, onReported, onClose }: {
   station: Station;
   /** The same station before the driver's own discount. */
   listed: Station;
@@ -27,7 +26,6 @@ export function StationDialog({ station, listed, reference, area, grade, now, pr
   area: AreaPrices | null;
   grade: FuelGrade;
   now: number;
-  preferences: Preferences;
   saved: boolean;
   comparing: boolean;
   onToggleSaved: () => void;
@@ -36,7 +34,6 @@ export function StationDialog({ station, listed, reference, area, grade, now, pr
   onDiscount: () => void;
   onHide: () => void;
   onReported: (grade: FuelGrade, report: CommunityReport) => void;
-  onPreferences: (next: Preferences) => void;
   onClose: () => void;
 }) {
   const [{ mapApp }] = useSettings();
@@ -164,13 +161,11 @@ export function StationDialog({ station, listed, reference, area, grade, now, pr
       <PriceReport station={listed} initialGrade={grade} now={now} onReported={onReported} />
 
       {reference && reference.id !== station.id && price && (
-        <SavingsCalculator
+        <WorthCalculator
           key={station.id}
           station={station}
           reference={reference}
           grade={grade}
-          preferences={preferences}
-          onPreferences={onPreferences}
         />
       )}
 
