@@ -1,9 +1,10 @@
 "use client";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { formatDollars, formatPrice } from "@/lib/price";
 import type { Preferences } from "@/lib/preferences";
 import { netSavings } from "@/lib/savings";
 import type { FuelGrade, Station } from "@/lib/types";
+import { NumberField } from "./number-field";
 
 /** Is the drive worth it, compared with the nearest station that has a price? */
 export function SavingsCalculator({ station, reference, grade, preferences, onPreferences }: {
@@ -53,35 +54,5 @@ export function SavingsCalculator({ station, reference, grade, preferences, onPr
         </p>
       )}
     </section>
-  );
-}
-
-function NumberField({ label, value, onChange, allowZero = false }: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-  allowZero?: boolean;
-}) {
-  const id = useId();
-  const [text, setText] = useState(String(value));
-  const parsed = Number(text);
-  const valid = text.trim() !== "" && parsed < 1000 && (allowZero ? parsed >= 0 : parsed > 0);
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm text-muted">{label}</label>
-      <input
-        id={id}
-        inputMode="decimal"
-        value={text}
-        aria-invalid={!valid}
-        onChange={(e) => {
-          setText(e.target.value);
-          const next = Number(e.target.value);
-          if (e.target.value.trim() !== "" && next < 1000 && (allowZero ? next >= 0 : next > 0)) onChange(next);
-        }}
-        onBlur={() => !valid && setText(String(value))}
-        className="min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base tabular-nums aria-invalid:border-danger"
-      />
-    </div>
   );
 }

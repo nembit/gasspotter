@@ -1,21 +1,25 @@
 "use client";
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink, Star, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { appleDirectionsUrl, googleDirectionsUrl } from "@/lib/directions";
 import { formatMiles } from "@/lib/geo";
 import type { Preferences } from "@/lib/preferences";
-import { FUEL_GRADES, GRADE_LABELS, type FuelGrade, type Station } from "@/lib/types";
+import { FUEL_GRADES, GRADE_LABELS, type CommunityReport, type FuelGrade, type Station } from "@/lib/types";
 import { Freshness } from "./freshness";
 import { Price } from "./price";
+import { PriceReport } from "./price-report";
 import { SavingsCalculator } from "./savings-calculator";
 
-export function StationDialog({ station, reference, grade, now, preferences, onPreferences, onClose }: {
+export function StationDialog({ station, reference, grade, now, preferences, saved, onToggleSaved, onReported, onPreferences, onClose }: {
   station: Station;
   /** Nearest station with a price for this grade. */
   reference: Station | null;
   grade: FuelGrade;
   now: number;
   preferences: Preferences;
+  saved: boolean;
+  onToggleSaved: () => void;
+  onReported: (grade: FuelGrade, report: CommunityReport) => void;
   onPreferences: (next: Preferences) => void;
   onClose: () => void;
 }) {
@@ -53,14 +57,25 @@ export function StationDialog({ station, reference, grade, now, preferences, onP
             <h2 id={titleId} className="text-xl leading-snug font-semibold">{station.name}</h2>
             {station.address && <p className="mt-0.5 text-muted">{station.address}</p>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-mt-1 -mr-1 grid size-11 shrink-0 place-items-center rounded-xl bg-control"
-          >
-            <X className="size-5" aria-hidden="true" />
-          </button>
+          <div className="-mt-1 -mr-1 flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={onToggleSaved}
+              aria-pressed={saved}
+              aria-label="Save station"
+              className="grid size-11 place-items-center rounded-xl bg-control"
+            >
+              <Star className={`size-5 ${saved ? "fill-current text-accent" : ""}`} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="grid size-11 place-items-center rounded-xl bg-control"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <p className="text-sm text-muted">
           About {formatMiles(station.distanceMiles)} in a straight line. The drive will be longer.
@@ -91,10 +106,11 @@ export function StationDialog({ station, reference, grade, now, preferences, onP
         </dl>
         <p className="mt-3 text-sm text-muted">
           {isDemo ? (
-            "This station and its prices are fictional. Directions lead to a made-up spot on the map."
+            "This station is fictional, and so are its prices. Directions lead to a made-up spot on the map."
           ) : (
             <>
-              Prices reported by <span translate="no" className="google-attribution">Google Maps</span>, not checked by
+              {Object.values(station.prices).some((p) => p.source === "community") && "Some prices here come from drivers. Other prices"}
+              {!Object.values(station.prices).some((p) => p.source === "community") && "Prices"} reported by <span translate="no" className="google-attribution">Google Maps</span>, not checked by
               us. Cash, credit and member prices may differ.
             </>
           )}
@@ -127,6 +143,8 @@ export function StationDialog({ station, reference, grade, now, preferences, onP
             <ExternalLink className="size-3.5" aria-hidden="true" />
           </a>
         )}
+
+        <PriceReport station={station} initialGrade={grade} now={now} onReported={onReported} />
 
         {reference && reference.id !== station.id && station.prices[grade] && (
           <SavingsCalculator

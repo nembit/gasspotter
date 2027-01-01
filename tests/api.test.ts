@@ -16,6 +16,7 @@ beforeEach(() => {
   vi.stubEnv("DATA_MODE", "");
   vi.stubEnv("GOOGLE_MAPS_API_KEY", "");
   vi.stubEnv("GOOGLE_API_MOCK_URL", "");
+  vi.stubEnv("REPORTS_DIR", "tests/no-reports-here");
   vi.stubGlobal("fetch", fetchMock.mockReset());
   vi.spyOn(console, "error").mockImplementation(() => {});
 });

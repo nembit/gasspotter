@@ -12,7 +12,7 @@ export const RADIUS_OPTIONS = [1, 2, 5, 10, 15, 25] as const;
 export type RadiusMiles = (typeof RADIUS_OPTIONS)[number];
 export const MAX_RADIUS_MILES = 25;
 
-export type SortMode = "price" | "distance";
+export type SortMode = "price" | "value" | "distance";
 export type DataMode = "demo" | "live";
 
 export interface PriceObservation {
@@ -22,14 +22,25 @@ export interface PriceObservation {
   currency: "USD";
   unit: "gallon";
   paymentType: "unknown" | "cash" | "credit" | "membership";
-  source: "demo" | "google_places";
+  source: "demo" | "google_places" | "community";
   /** When the source observed the price. Null when unknown; never filled with the fetch time. */
   observedAt: string | null;
   /** When this app received it. Not evidence of freshness. */
   ingestedAt: string;
-  verification: "fictional" | "provider_reported";
+  verification: "fictional" | "provider_reported" | "community_confirmed";
   /** "display_only" data must not be stored (Google Places terms). */
   retention: "display_only" | "unrestricted";
+}
+
+/** What drivers say about one fuel at one station in the last 24 hours. */
+export interface CommunityReport {
+  priceMills: number;
+  reportedAt: string;
+  /** Separate devices that agree on this price. */
+  reporters: number;
+  confirmed: boolean;
+  /** This device is one of them. */
+  mine: boolean;
 }
 
 export interface Station {
@@ -44,6 +55,8 @@ export interface Station {
   /** Straight-line distance from the searched point. */
   distanceMiles: number;
   prices: Partial<Record<FuelGrade, PriceObservation>>;
+  /** Driver reports, whether or not they replaced the listed price. */
+  reports?: Partial<Record<FuelGrade, CommunityReport>>;
   mapsUri: string | null;
   attributions: { name: string; uri: string | null }[];
 }
@@ -94,6 +107,8 @@ export type ErrorCode =
   | "provider_unavailable"
   | "provider_bad_response"
   | "not_configured"
+  | "invalid_report"
+  | "reports_unavailable"
   | "internal"
   // Raised in the browser only:
   | "offline"

@@ -20,6 +20,14 @@
 
 **Demo stations never move.** Each is tied to a real populated place, so the same ones appear however you reach an area, and few land in water.
 
+**One driver can't move the ranking.** A report needs a second device that agrees within a cent, must outnumber any competing price, and must be newer than the listed price. Until then it is shown beside the listed price. This stops typos and casual pranks, but not someone who clears cookies to pose as two devices.
+
+**Reports store a station ID and what the driver typed**, never Google's names, locations or prices. Demo, mock and live reports are kept in separate files.
+
+**Best value** is price × (gallons to buy + gallons burned on a straight-line round trip). It undercounts real driving, and the app says so.
+
+**Saved stations are IDs only**, so nothing from Google is kept beyond what its terms allow.
+
 **Providers are swappable.** The UI only knows the types in `src/lib/types.ts`. A new source implements `FuelDataProvider` in `src/server/providers/types.ts`. Each price carries its source and whether it may be stored.
 
 **Coordinates go in request bodies**, not URLs, so they stay out of access logs. Device locations are never saved. Recent typed searches stay in the browser.
@@ -32,8 +40,9 @@
 src/config/brand.ts      name and colors
 src/lib/                 types and pure logic: prices, ranking, freshness, savings
 src/lib/map/             the two maps and price tag placement
-src/server/              settings, limits, place lookup, providers
-src/app/api/stations/    the one API endpoint
+src/server/              settings, limits, place lookup, providers, report storage
+src/app/api/stations/    station search
+src/app/api/reports/     driver price reports
 src/components/          interface
 scripts/                 mock Google server, live check, icons, map worker copy
 tests/                   automated tests

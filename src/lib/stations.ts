@@ -11,13 +11,26 @@ export function radiusToReach(stations: Station[]): RadiusMiles | null {
   return RADIUS_OPTIONS.find((r) => nearest <= r) ?? null;
 }
 
-export function sortStations(stations: Station[], grade: FuelGrade, sort: SortMode): Station[] {
+export interface Trip {
+  gallons: number;
+  mpg: number;
+}
+
+/** Cost in mills of filling up, plus gas for a straight-line round trip. Infinity without a price. */
+export function tripCost(station: Station, grade: FuelGrade, { gallons, mpg }: Trip): number {
+  const price = station.prices[grade]?.priceMills;
+  return price === undefined ? Infinity : Math.round(price * (gallons + (2 * station.distanceMiles) / mpg));
+}
+
+export function sortStations(stations: Station[], grade: FuelGrade, sort: SortMode, trip?: Trip): Station[] {
   const byDistance = (a: Station, b: Station) =>
     a.distanceMiles - b.distanceMiles || a.id.localeCompare(b.id);
   if (sort === "distance") return [...stations].sort(byDistance);
+  const cost = (s: Station) =>
+    sort === "value" && trip ? tripCost(s, grade, trip) : (s.prices[grade]?.priceMills ?? Infinity);
   return [...stations].sort((a, b) => {
-    const pa = a.prices[grade]?.priceMills ?? Infinity;
-    const pb = b.prices[grade]?.priceMills ?? Infinity;
+    const pa = cost(a);
+    const pb = cost(b);
     return pa === pb ? byDistance(a, b) : pa - pb;
   });
 }
@@ -29,11 +42,11 @@ export interface BestPick {
 }
 
 /**
- * The station to recommend: lowest price among open stations whose price is at
+ * The station to recommend: lowest price, or best value when a trip is given, among open stations whose price is at
  * most three days old. Falls back to older prices only when nothing else exists.
  */
-export function pickBest(stations: Station[], grade: FuelGrade, now: number): BestPick | null {
-  const priced = sortStations(stations, grade, "price").filter(
+export function pickBest(stations: Station[], grade: FuelGrade, now: number, trip?: Trip): BestPick | null {
+  const priced = sortStations(stations, grade, trip ? "value" : "price", trip).filter(
     (s) => s.prices[grade] && s.status !== "temporarily_closed",
   );
   const current = priced.find((s) => {

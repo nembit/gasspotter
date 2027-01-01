@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
 import type { LatLng } from "./geo";
+import { applyReport } from "./reports";
 import { mergeStations } from "./stations";
-import type { ApiError, ErrorCode, SearchRequest, SearchResult } from "./types";
+import type { ApiError, CommunityReport, ErrorCode, FuelGrade, SearchRequest, SearchResult } from "./types";
 
 export type Busy = "locating" | "searching" | "refreshing" | "widening";
 
@@ -138,9 +139,19 @@ export function useStationSearch(onFound: (result: SearchResult, kind: SearchKin
     [run, result],
   );
 
+  /** Shows a just-sent report right away, without paying for another search. */
+  const addReport = useCallback((stationId: string, grade: FuelGrade, report: CommunityReport) => {
+    setResult((current) =>
+      current && {
+        ...current,
+        stations: current.stations.map((s) => (s.id === stationId ? applyReport(s, grade, report) : s)),
+      },
+    );
+  }, []);
+
   return {
     result, busy, error, wideRadius, accuracyMiles,
-    searchText, searchDevice, searchArea, refresh, widen,
+    searchText, searchDevice, searchArea, refresh, widen, addReport,
     retry: () => retryAction.current?.(),
   };
 }

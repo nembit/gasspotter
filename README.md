@@ -58,6 +58,16 @@ Google's docs don't say whether the demo key includes `fuelOptions`, the field t
 
 The counter is a file (`.data/usage.json`), which is right for one server with a persistent disk. **On Vercel or any multi-instance host it won't hold.** Move `UsageBudget` to a shared store such as Postgres or Redis before deploying there with a billable key.
 
+## Driver price reports
+
+Drivers can report a price from a station's details. A single report is shown but never changes the ranking. Once two devices agree within a cent, and the report is newer than the listed price, it replaces that price and is labeled as coming from drivers. Reports expire after 24 hours.
+
+Each reporting device gets a random ID in a cookie. No name, location or IP address is stored with a report.
+
+Reports live in `.data/reports-<mode>.json`; set `REPORTS_DIR` to move them. Like the usage counter, this suits one server with a persistent disk. To clear them, stop the server and delete the file.
+
+**Not ready for the public.** Someone who clears their cookies counts as a new device, so one determined person can confirm their own report. Add accounts or stronger abuse checks before launch.
+
 ## Test live mode without a key
 
 ```bash
@@ -72,15 +82,16 @@ Edit `src/config/brand.ts`. For the icons, edit the color in `scripts/make-icons
 
 ## What's done and what isn't
 
-**Done:** map with price tags, "Search this area", pull-up station list, device location, ZIP/city/address search, four fuel grades, 1–25 mile distance filter, price and distance sorting, station details, price age labels, Google and Apple Maps directions, loading/error/empty states, light and dark themes, installable web app, net savings calculator.
+**Done:** map with price tags, "Search this area", pull-up station list, device location, ZIP/city/address search, four fuel grades, 1–25 mile distance filter, sorting by price, distance or best value (price plus gas for the trip), saved stations, driver price reports, station details, price age labels, Google and Apple Maps directions, loading/error/empty states, light and dark themes, installable web app, net savings calculator.
 
-**Deferred:** price reporting (needs a database and abuse controls), accounts, photo recognition, licensed data, alerts, offline support.
+**Deferred:** accounts and stronger abuse checks for reports, a database, photo recognition, licensed data, alerts, offline support.
 
 ## Known limitations
 
 - Google returns at most 20 stations per search. In cities the nearest 20 may end a few miles out. The app says so and offers one extra search for larger stations farther away, which is still not complete coverage.
 - The demo map uses OpenFreeMap, a free public service with no uptime guarantee. It sees which map areas are viewed. If it is down, the stations still appear on a blank background.
 - When price tags would overlap, the cheaper one is shown and the others become dots. Zoom in to see them.
+- Saved stations stay in one browser, and appear only when they're in the current search results.
 - Distances are straight lines, not driving distances.
 - Google doesn't separate cash, credit and member prices.
 - The ZIP table dates from 2024 or earlier, so very new ZIP codes may be missing.
@@ -89,7 +100,8 @@ Edit `src/config/brand.ts`. For the icons, edit the color in `scripts/make-icons
 
 ## Before any public launch
 
-- Confirm Google's terms allow ranking stations by price. The app stores no Google content and shows the required attribution, but that isn't legal clearance.
+- Confirm Google's terms allow ranking stations by price. The app stores no Google content except place IDs, which Google allows, and shows the required attribution, but that isn't legal clearance.
+- Confirm the terms also allow showing driver reports beside Google's prices.
 - Add terms of use and a privacy policy.
 - Check the name for trademarks.
 

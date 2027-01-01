@@ -13,6 +13,8 @@ const DEFAULTS: Record<string, { status: number; message: string }> = {
   provider_unavailable: { status: 502, message: "Google’s price lookup isn’t responding. Try again in a few minutes." },
   provider_bad_response: { status: 502, message: "Google sent back something we couldn’t read. Try again." },
   not_configured: { status: 503, message: "Live prices aren’t set up. The site owner needs to check the server settings." },
+  invalid_report: { status: 400, message: "That price doesn’t look right. Enter it as shown on the sign, like 3.19." },
+  reports_unavailable: { status: 503, message: "Reports can’t be saved right now. Try again later." },
   internal: { status: 500, message: "Something went wrong on our side. Try again." },
 };
 

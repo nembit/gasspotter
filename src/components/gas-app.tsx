@@ -1,14 +1,14 @@
 "use client";
-import { ChevronDown, ChevronUp, CircleAlert, MapPin, RefreshCw, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, MapPin, RefreshCw, Star, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { brand } from "@/config/brand";
 import { formatMiles } from "@/lib/geo";
 import type { MapConfig } from "@/lib/map/types";
 import { formatPrice } from "@/lib/price";
 import {
-  DEFAULT_PREFERENCES, NO_RECENTS, parsePreferences, parseRecents, type Preferences,
+  DEFAULT_PREFERENCES, NO_RECENTS, NO_SAVED, parsePreferences, parseRecents, parseSaved, type Preferences,
 } from "@/lib/preferences";
-import { nearestPriced, pickBest, radiusToReach, sortStations, withinRadius } from "@/lib/stations";
+import { nearestPriced, pickBest, radiusToReach, sortStations, tripCost, withinRadius } from "@/lib/stations";
 import {
   FUEL_GRADES, GRADE_LABELS, MAX_RADIUS_MILES, RADIUS_OPTIONS,
   type ApiError, type DataMode, type SearchResult, type Station,
@@ -16,6 +16,7 @@ import {
 import { canRetry, useStationSearch, type SearchKind } from "@/lib/use-station-search";
 import { useStoredState } from "@/lib/use-stored-state";
 import { BestStation } from "./best-station";
+import { NumberField } from "./number-field";
 import { SearchForm } from "./search-form";
 import { Segmented } from "./segmented";
 import { StationDialog } from "./station-dialog";
@@ -30,6 +31,7 @@ const DISTANCE_OPTIONS = RADIUS_OPTIONS.map((value) => ({
 }));
 const SORT_OPTIONS = [
   { value: "price", label: "Lowest price" },
+  { value: "value", label: "Best value" },
   { value: "distance", label: "Nearest" },
 ] as const;
 const RECENTS_KEY = "gas:recents";
@@ -42,6 +44,8 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
 }) {
   const [preferences, setPreferences] = useStoredState("gas:preferences", DEFAULT_PREFERENCES, parsePreferences);
   const [recents, setRecents] = useStoredState(RECENTS_KEY, NO_RECENTS, parseRecents);
+  const [savedIds, setSavedIds] = useStoredState("gas:saved", NO_SAVED, parseSaved);
+  const [savedOnly, setSavedOnly] = useState(false);
   const [editing, setEditing] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -74,12 +78,17 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
     if (result) setCamera({ center: result.origin, radius });
   };
 
-  const inRange = useMemo(() => (result ? withinRadius(result.stations, radius) : []), [result, radius]);
-  const best = useMemo(() => pickBest(inRange, grade, now), [inRange, grade, now]);
-  // Sorted by price, the sign already is the first entry, so the list continues after it.
+  const nearby = useMemo(() => (result ? withinRadius(result.stations, radius) : []), [result, radius]);
+  const savedNearby = useMemo(() => nearby.filter((s) => savedIds.includes(s.id)), [nearby, savedIds]);
+  const showingSaved = savedOnly && savedNearby.length > 0;
+  const inRange = showingSaved ? savedNearby : nearby;
+  const { gallons, mpg } = preferences;
+  const trip = useMemo(() => (sort === "value" ? { gallons, mpg } : null), [sort, gallons, mpg]);
+  const best = useMemo(() => pickBest(inRange, grade, now, trip ?? undefined), [inRange, grade, now, trip]);
+  // Unless sorted by distance, the sign already is the first entry, so the list continues after it.
   const listed = useMemo(
-    () => sortStations(inRange, grade, sort).filter((s) => sort === "distance" || s.id !== best?.station.id),
-    [inRange, grade, sort, best],
+    () => sortStations(inRange, grade, sort, trip ?? undefined).filter((s) => sort === "distance" || s.id !== best?.station.id),
+    [inRange, grade, sort, trip, best],
   );
   const rows = showAll ? listed : listed.slice(0, ROWS_AT_FIRST);
   const open = result?.stations.find((s) => s.id === openId) ?? null;
@@ -156,9 +165,9 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
                 <LoadingResults />
               ) : (
                 <>
-                  <p className="sr-only" role="status">{summarize(inRange, best?.station ?? null, grade, radius)}</p>
+                  <p className="sr-only" role="status">{summarize(inRange, best?.station ?? null, grade, radius, trip !== null)}</p>
                   {best ? (
-                    <BestStation pick={best} grade={grade} now={now} onDetails={() => setOpenId(best.station.id)} />
+                    <BestStation pick={best} grade={grade} now={now} trip={trip} onDetails={() => setOpenId(best.station.id)} />
                   ) : inRange.length === 0 ? (
                     <NoStations stations={result.stations} radius={radius} place={result.origin.label} onRadius={setRadius} />
                   ) : (
@@ -181,7 +190,7 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <h2 className="text-lg leading-tight font-semibold">
-                          {inRange.length} {inRange.length === 1 ? "station" : "stations"} within {radius} mi
+                          {inRange.length} {showingSaved && "saved "}{inRange.length === 1 ? "station" : "stations"} within {radius} mi
                         </h2>
                         {result.mode === "live" && (
                           <p className="text-sm text-muted">
@@ -206,10 +215,30 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
                     {inRange.length > 0 && (
                       <Segmented legend="Sort by" hideLegend name="sort" options={SORT_OPTIONS} value={sort} onChange={(sort) => update({ sort })} />
                     )}
+                    {trip && inRange.length > 0 && (
+                      <div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <NumberField label="Gallons to buy" value={gallons} onChange={(gallons) => update({ gallons })} />
+                          <NumberField label="Your MPG" value={mpg} onChange={(mpg) => update({ mpg })} />
+                        </div>
+                        <p className="mt-2 text-sm text-muted">Counts the gas for a straight-line trip there and back. Real drives are longer.</p>
+                      </div>
+                    )}
+                    {savedNearby.length > 0 && (
+                      <button
+                        type="button"
+                        aria-pressed={showingSaved}
+                        onClick={() => setSavedOnly(!savedOnly)}
+                        className={`flex min-h-11 items-center gap-2 rounded-xl px-4 font-medium ${showingSaved ? "bg-accent text-accent-ink" : "bg-control"}`}
+                      >
+                        <Star className={`size-4 ${showingSaved ? "fill-current" : ""}`} aria-hidden="true" />
+                        Saved only ({savedNearby.length})
+                      </button>
+                    )}
                     {rows.length > 0 && (
                       <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
                         {rows.map((station) => (
-                          <StationRow key={station.id} station={station} grade={grade} now={now} onDetails={() => setOpenId(station.id)} />
+                          <StationRow key={station.id} station={station} grade={grade} now={now} saved={savedIds.includes(station.id)} tripMills={trip && tripCost(station, grade, trip)} onDetails={() => setOpenId(station.id)} />
                         ))}
                       </ul>
                     )}
@@ -267,6 +296,11 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
           grade={grade}
           now={now}
           preferences={preferences}
+          saved={savedIds.includes(open.id)}
+          onToggleSaved={() =>
+            setSavedIds(savedIds.includes(open.id) ? savedIds.filter((id) => id !== open.id) : [open.id, ...savedIds].slice(0, 200))
+          }
+          onReported={(grade, report) => search.addReport(open.id, grade, report)}
           onPreferences={setPreferences}
           onClose={() => setOpenId(null)}
         />
@@ -516,10 +550,10 @@ function LogoMark() {
   );
 }
 
-function summarize(stations: Station[], best: Station | null, grade: Preferences["grade"], radius: number): string {
+function summarize(stations: Station[], best: Station | null, grade: Preferences["grade"], radius: number, byValue: boolean): string {
   const count = `${stations.length} ${stations.length === 1 ? "station" : "stations"} within ${radius} miles.`;
   const price = best?.prices[grade];
-  return price ? `${count} Lowest ${GRADE_LABELS[grade].toLowerCase()} price ${formatPrice(price.priceMills)} at ${best!.name}.` : count;
+  return price ? `${count} ${byValue ? "Best value for" : "Lowest price for"} ${GRADE_LABELS[grade].toLowerCase()}: ${formatPrice(price.priceMills)} at ${best!.name}.` : count;
 }
 
 const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
