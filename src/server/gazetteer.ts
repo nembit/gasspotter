@@ -113,6 +113,19 @@ function toPlace(city: City, assumedState: boolean): Place {
   };
 }
 
+let towns: LatLng[] | undefined;
+
+/** One point per populated area, about two miles apart. ZIP centers are nearly always on land. */
+export function populatedPoints(): LatLng[] {
+  if (towns) return towns;
+  const cells = new Map<string, LatLng>();
+  for (const zip of getIndex().usZips) {
+    const key = `${Math.round(zip.latitude / 0.03)},${Math.round(zip.longitude / 0.03)}`;
+    if (!cells.has(key)) cells.set(key, { lat: zip.latitude, lng: zip.longitude });
+  }
+  return (towns = [...cells.values()]);
+}
+
 export function nearestPlace(point: LatLng): { label: string; distanceMiles: number } {
   let best = { label: "", distanceMiles: Infinity };
   for (const zip of getIndex().usZips) {

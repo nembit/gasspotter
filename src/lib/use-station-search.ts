@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
+import type { LatLng } from "./geo";
 import { mergeStations } from "./stations";
 import type { ApiError, ErrorCode, SearchRequest, SearchResult } from "./types";
 
@@ -22,7 +23,9 @@ export const canRetry = (error: ApiError) => RETRYABLE.has(error.code);
  * Owns every network request the app makes. Requests start only from a user
  * action, and never overlap: clicks while one is running are ignored.
  */
-export function useStationSearch(onTypedSuccess: (query: string) => void) {
+export type SearchKind = { via: "text"; query: string } | { via: "device" } | { via: "area" };
+
+export function useStationSearch(onFound: (result: SearchResult, kind: SearchKind) => void) {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -53,15 +56,33 @@ export function useStationSearch(onTypedSuccess: (query: string) => void) {
       void run(
         "searching",
         async () => {
-          setResult(await post({ query }));
+          const found = await post({ query });
+          setResult(found);
           setWideRadius(0);
           setAccuracyMiles(null);
-          onTypedSuccess(query);
+          onFound(found, { via: "text", query });
         },
         () => search(query),
       );
     },
-    [run, onTypedSuccess],
+    [run, onFound],
+  );
+
+  const searchArea = useCallback(
+    function search(center: LatLng) {
+      void run(
+        "refreshing",
+        async () => {
+          const found = await post({ lat: center.lat, lng: center.lng });
+          setResult(found);
+          setWideRadius(0);
+          setAccuracyMiles(null);
+          onFound(found, { via: "area" });
+        },
+        () => search(center),
+      );
+    },
+    [run, onFound],
   );
 
   const searchDevice = useCallback(
@@ -71,14 +92,16 @@ export function useStationSearch(onTypedSuccess: (query: string) => void) {
         async () => {
           const { coords } = await locate();
           setBusy("searching");
-          setResult(await post({ lat: coords.latitude, lng: coords.longitude }));
+          const found = await post({ lat: coords.latitude, lng: coords.longitude });
+          setResult(found);
           setWideRadius(0);
           setAccuracyMiles(coords.accuracy / 1609.344);
+          onFound(found, { via: "device" });
         },
         search,
       );
     },
-    [run],
+    [run, onFound],
   );
 
   const refresh = useCallback(
@@ -117,7 +140,7 @@ export function useStationSearch(onTypedSuccess: (query: string) => void) {
 
   return {
     result, busy, error, wideRadius, accuracyMiles,
-    searchText, searchDevice, refresh, widen,
+    searchText, searchDevice, searchArea, refresh, widen,
     retry: () => retryAction.current?.(),
   };
 }

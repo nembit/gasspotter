@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pacificDate, UsageBudget } from "@/server/budget";
-import { getGoogleConfig, getMode, usesMockServer } from "@/server/config";
+import { getGoogleConfig, getMapConfig, getMode, usesMockServer } from "@/server/config";
 import { RateLimiter } from "@/server/rate-limit";
 
 let dir: string;
@@ -76,6 +76,11 @@ describe("configuration", () => {
   it("needs a key in live mode and rejects malformed limits", () => {
     expect(() => getGoogleConfig({ DATA_MODE: "live" })).toThrow();
     expect(() => getGoogleConfig({ GOOGLE_MAPS_API_KEY: "k", NEARBY_DAILY_LIMIT: "9O" })).toThrow();
+  });
+  it("never puts live Google data on a non-Google map", () => {
+    expect(getMapConfig({})).toEqual({ kind: "open" });
+    expect(getMapConfig({ GOOGLE_MAPS_API_KEY: "secret" })).toEqual({ kind: "none" });
+    expect(getMapConfig({ GOOGLE_MAPS_API_KEY: "secret", GOOGLE_MAPS_BROWSER_KEY: "public" })).toEqual({ kind: "google", browserKey: "public" });
   });
   it("flags the mock server", () => {
     expect(usesMockServer({ GOOGLE_MAPS_API_KEY: "k", GOOGLE_API_MOCK_URL: "http://localhost:4010" })).toBe(true);

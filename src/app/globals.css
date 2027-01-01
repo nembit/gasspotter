@@ -77,6 +77,35 @@ label:has(input[type="radio"]:focus-visible) {
   }
 }
 
+.maplibregl-map,
+.maplibregl-ctrl-attrib {
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+/* The library's zoom buttons, in the app's colors and at a comfortable touch size. */
+.maplibregl-ctrl-group:not(:empty) {
+  background: var(--surface);
+}
+.maplibregl-ctrl-group button {
+  width: 40px;
+  height: 40px;
+}
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--line);
+}
+@media (prefers-color-scheme: dark) {
+  .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+    filter: invert(1);
+  }
+  .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+    color: #cfd8d4;
+    background: rgb(14 20 18 / 0.7);
+  }
+  .maplibregl-map .maplibregl-ctrl-attrib a {
+    color: #cfd8d4;
+  }
+}
+
 /* Bottom sheet on phones, centered panel from tablet up. */
 .sheet {
   margin: auto auto 0;

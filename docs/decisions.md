@@ -12,7 +12,13 @@
 
 **Non-USD prices are dropped.** Near the border Google returns Canadian stations priced per liter. Ranking those against per-gallon prices would be wrong.
 
-**No map yet.** Google content may only be shown on a Google map, which needs a second, browser-visible key.
+**Two maps behind one interface.** Google content may only appear on a Google map, so live mode uses Google's and demo mode uses a free OpenStreetMap one. Both implement `MapHandle` in `src/lib/map/types.ts`. Live data is never drawn on the free map, even if Google's fails to load: the app shows the list instead.
+
+**Moving the map doesn't search.** A "Search this area" button does. Searching on every drag could use up a day's allowance in minutes.
+
+**The app fills the map when it opens** if location is already allowed, or from the last typed search. It never triggers a permission prompt by itself.
+
+**Demo stations never move.** Each is tied to a real populated place, so the same ones appear however you reach an area, and few land in water.
 
 **Providers are swappable.** The UI only knows the types in `src/lib/types.ts`. A new source implements `FuelDataProvider` in `src/server/providers/types.ts`. Each price carries its source and whether it may be stored.
 
@@ -25,9 +31,10 @@
 ```
 src/config/brand.ts      name and colors
 src/lib/                 types and pure logic: prices, ranking, freshness, savings
+src/lib/map/             the two maps and price tag placement
 src/server/              settings, limits, place lookup, providers
 src/app/api/stations/    the one API endpoint
 src/components/          interface
-scripts/                 mock Google server, live check, icons
+scripts/                 mock Google server, live check, icons, map worker copy
 tests/                   automated tests
 ```

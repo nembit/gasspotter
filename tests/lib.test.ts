@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { appleDirectionsUrl, googleDirectionsUrl } from "@/lib/directions";
 import { getFreshness } from "@/lib/freshness";
 import { distanceMiles, formatMiles } from "@/lib/geo";
+import { pickLabels } from "@/lib/map/labels";
 import { DEFAULT_PREFERENCES, parsePreferences, parseRecents } from "@/lib/preferences";
 import { formatDollars, formatPrice, splitPrice } from "@/lib/price";
 import { netSavings } from "@/lib/savings";
@@ -115,5 +116,13 @@ describe("stored preferences", () => {
     expect(parsePreferences(null)).toEqual(DEFAULT_PREFERENCES);
     expect(parsePreferences({ grade: "diesel", radius: 10, sort: "distance" })).toMatchObject({ grade: "diesel", radius: 10, sort: "distance" });
     expect(parseRecents(["a", 5, "b", "c", "d"])).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("map price tags", () => {
+  it("keeps earlier tags and drops any that would overlap them", () => {
+    const at = (id: string, x: number, y: number) => ({ id, x, y });
+    expect([...pickLabels([at("best", 100, 100), at("under", 120, 110), at("beside", 180, 100), at("below", 100, 150)])]).toEqual(["best", "beside", "below"]);
+    expect(pickLabels([]).size).toBe(0);
   });
 });

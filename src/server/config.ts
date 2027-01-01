@@ -1,3 +1,4 @@
+import type { MapConfig } from "@/lib/map/types";
 import type { DataMode } from "@/lib/types";
 import { AppError } from "./errors";
 
@@ -14,6 +15,13 @@ export function getMode(env: Env = process.env): DataMode {
 
 export const usesMockServer = (env: Env = process.env) =>
   getMode(env) === "live" && Boolean(env.GOOGLE_API_MOCK_URL?.trim());
+
+/** Google's terms allow its content only on a Google map, so live mode never uses the open one. */
+export function getMapConfig(env: Env = process.env): MapConfig {
+  if (getMode(env) === "demo" || usesMockServer(env)) return { kind: "open" };
+  const browserKey = env.GOOGLE_MAPS_BROWSER_KEY?.trim();
+  return browserKey ? { kind: "google", browserKey } : { kind: "none" };
+}
 
 export interface GoogleConfig {
   apiKey: string;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SearchResult } from "@/lib/types";
+import type { SearchResult, Station } from "@/lib/types";
 
 /** Fresh module state per test: the route keeps its provider and rate limiter in memory. */
 async function post(body: unknown, headers: Record<string, string> = {}) {
@@ -45,6 +45,13 @@ describe("without credentials", () => {
     const b = await post({ lat: 34.05, lng: -118.24 });
     expect(pick(a.body)).toEqual(pick(b.body));
     expect(a.body.origin.label).toMatch(/^Near Los Angeles, CA$/);
+  });
+  it("keeps stations in the same spot when the search point moves", async () => {
+    const at = async (lat: number) => new Map((await post({ lat, lng: -73.87 })).body.stations.map((s: Station) => [s.id, `${s.lat},${s.lng},${s.prices.regular?.priceMills}`]));
+    const [a, b] = [await at(40.94), await at(41.0)];
+    const shared = [...a.keys()].filter((id) => b.has(id));
+    expect(shared.length).toBeGreaterThan(50);
+    for (const id of shared) expect(a.get(id)).toBe(b.get(id));
   });
   it("explains unknown places and foreign coordinates", async () => {
     expect((await post({ query: "12 Nowhere Ln" })).body.error.code).toBe("location_not_found");
