@@ -4,7 +4,7 @@ import { formatDollars, formatPrice } from "@/lib/price";
 import type { Preferences } from "@/lib/preferences";
 import { netSavings } from "@/lib/savings";
 import type { FuelGrade, Station } from "@/lib/types";
-import { NumberField } from "./number-field";
+import { NumberField } from "./ui/field";
 
 /** Is the drive worth it, compared with the nearest station that has a price? */
 export function SavingsCalculator({ station, reference, grade, preferences, onPreferences }: {
@@ -28,12 +28,12 @@ export function SavingsCalculator({ station, reference, grade, preferences, onPr
   });
 
   return (
-    <section className="mt-5 border-t border-line pt-5">
+    <section className="mt-6 border-t border-line pt-6">
       <h3 className="font-semibold">Is it worth the drive?</h3>
       <p className="mt-0.5 text-sm text-muted">
         Compared with {reference.name}, the nearest station with a price, at {formatPrice(referenceMills)}.
       </p>
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className="mt-3 grid grid-cols-3 gap-3">
         <NumberField label="Gallons" value={preferences.gallons} onChange={(gallons) => onPreferences({ ...preferences, gallons })} />
         <NumberField label="Your MPG" value={preferences.mpg} onChange={(mpg) => onPreferences({ ...preferences, mpg })} />
         <NumberField label="Extra miles" value={extraMiles} allowZero onChange={setExtraMiles} />

@@ -55,3 +55,18 @@ export function useStoredState<T>(key: string, fallback: T, parse: (raw: unknown
   );
   return [value, set] as const;
 }
+
+/** Replaces stored entries directly, for restoring a backup. Null removes one. */
+export function writeStored(entries: [string, string | null][]): boolean {
+  try {
+    for (const [key, raw] of entries) {
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+    }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    listeners.forEach((l) => l());
+  }
+}

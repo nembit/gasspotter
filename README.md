@@ -49,7 +49,7 @@ Google's docs don't say whether the demo key includes `fuelOptions`, the field t
 ## Cost controls
 
 - One Google call per search. Changing fuel, distance or sort never makes a call, and neither does moving the map.
-- Opening the app makes one search if the visitor has allowed location or has searched before.
+- Opening the map makes one search if the visitor has allowed location or has searched before.
 - ZIP codes and city names are looked up in a bundled table. Only street addresses use Google's geocoder.
 - Daily and monthly limits are counted on the server *before* each call, and failed calls count too. Defaults are 90 a day and 900 a month.
 - If the counter can't be read or saved, live calls stop.
@@ -82,16 +82,35 @@ Edit `src/config/brand.ts`. For the icons, edit the color in `scripts/make-icons
 
 ## What's done and what isn't
 
-**Done:** map with price tags, "Search this area", pull-up station list, device location, ZIP/city/address search, four fuel grades, 1–25 mile distance filter, sorting by price, distance or best value (price plus gas for the trip), saved stations, driver price reports, station details, price age labels, Google and Apple Maps directions, loading/error/empty states, light and dark themes, installable web app, net savings calculator.
+**Map**
+- Price tags, "Search this area", a pull-up station list, and search by device location, ZIP, city or address
+- Four fuel grades, 1–25 mile distance, sorting by price, distance or best value (price plus gas for the trip)
+- Filters for name, highest price, outdated prices, missing prices and closed stations
+- Price range and average for the area, and how each station compares
+- Saved and hidden stations, personal notes, side-by-side comparison of up to three
+- Directions in Google Maps, Apple Maps or Waze, sharing, and a "worth the drive?" calculator
+- Price reports from drivers
 
-**Deferred:** accounts and stronger abuse checks for reports, a database, photo recognition, licensed data, alerts, offline support.
+**Fill-ups**
+- Spending by month against a budget, real MPG between full tanks, cost per mile, expected next fill-up
+- Service reminders by mileage, and spreadsheet export
+
+**Tools:** trip cost with splitting, what a set amount buys, cash or credit, and a two-car comparison
+
+**Settings:** vehicles, named places, target price, light or dark theme, backup and restore
+
+It can be installed, and opens offline in production builds. Offline, the fill-up log, tools and settings work; searching needs a connection.
+
+**Deferred:** accounts and stronger abuse checks for reports, a database, photo recognition, licensed data, notifications.
 
 ## Known limitations
 
 - Google returns at most 20 stations per search. In cities the nearest 20 may end a few miles out. The app says so and offers one extra search for larger stations farther away, which is still not complete coverage.
 - The demo map uses OpenFreeMap, a free public service with no uptime guarantee. It sees which map areas are viewed. If it is down, the stations still appear on a blank background.
 - When price tags would overlap, the cheaper one is shown and the others become dots. Zoom in to see them.
-- Saved stations stay in one browser, and appear only when they're in the current search results.
+- Saved stations, notes, fill-ups and settings stay in one browser. Clearing it deletes them, so save a backup from Settings.
+- Saved stations appear only when they're in the current search results.
+- The target price only marks stations in your searches. Nothing is sent when prices drop.
 - Distances are straight lines, not driving distances.
 - Google doesn't separate cash, credit and member prices.
 - The ZIP table dates from 2024 or earlier, so very new ZIP codes may be missing.

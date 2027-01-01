@@ -8,14 +8,12 @@ const STYLES = {
   dark: "https://tiles.openfreemap.org/styles/dark",
 };
 
-export const createOpenMap: CreateMap = async (container, { onSettle }) => {
+export const createOpenMap: CreateMap = async (container, { dark, onSettle }) => {
   setWorkerUrl("/vendor/maplibre-gl-worker.mjs");
-  const dark = window.matchMedia("(prefers-color-scheme: dark)");
-  const style = () => (dark.matches ? STYLES.dark : STYLES.light);
 
   const map = new MapLibreMap({
     container,
-    style: style(),
+    style: dark ? STYLES.dark : STYLES.light,
     // On phones the search form covers the top half, so aim north to keep the US in view below it.
     center: [-96, container.clientWidth < 768 ? 51 : 38.5],
     zoom: container.clientWidth < 768 ? 2.4 : 3.4,
@@ -31,9 +29,6 @@ export const createOpenMap: CreateMap = async (container, { onSettle }) => {
   // Missing tiles only leave gaps in the background; the stations still work.
   map.on("error", (event) => console.warn("[map]", event.error?.message));
 
-  const restyle = () => map.setStyle(style());
-  dark.addEventListener("change", restyle);
-
   return {
     fit(center, radiusMiles, padding) {
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -46,9 +41,6 @@ export const createOpenMap: CreateMap = async (container, { onSettle }) => {
     },
     project: (at) => map.project([at.lng, at.lat]),
     unproject: (x, y) => map.unproject([x, y]),
-    destroy() {
-      dark.removeEventListener("change", restyle);
-      map.remove();
-    },
+    destroy: () => map.remove(),
   };
 };

@@ -7,6 +7,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-control: var(--control);
+  --color-control-hover: var(--control-hover);
   --color-control-on: var(--control-on);
   --color-sign: var(--sign);
   --color-sign-ink: var(--sign-ink);
@@ -16,6 +17,8 @@
   --color-caution-ink: var(--caution-ink);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
+  --radius-control: 12px;
+  --radius-card: 16px;
   --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-sign: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
 }
@@ -25,9 +28,29 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Slim scrollbars in the app's own colors, everywhere. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+
+/* Browsers paint autofilled fields pale blue or yellow. Keep them like the others. */
+input:autofill {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: inset 0 0 0 100px var(--surface);
 }
 
 button,
+a,
 summary,
 label:has(input[type="radio"]) {
   cursor: pointer;
@@ -71,10 +94,8 @@ label:has(input[type="radio"]:focus-visible) {
   white-space: nowrap;
   color: #5e5e5e;
 }
-@media (prefers-color-scheme: dark) {
-  .google-attribution {
-    color: #fff;
-  }
+:root[data-theme="dark"] .google-attribution {
+  color: #fff;
 }
 
 .maplibregl-map,
@@ -93,7 +114,7 @@ label:has(input[type="radio"]:focus-visible) {
 .maplibregl-ctrl-group button + button {
   border-top-color: var(--line);
 }
-@media (prefers-color-scheme: dark) {
+:root[data-theme="dark"] {
   .maplibregl-ctrl-group .maplibregl-ctrl-icon {
     filter: invert(1);
   }
@@ -111,8 +132,8 @@ label:has(input[type="radio"]:focus-visible) {
   margin: auto auto 0;
   width: 100%;
   max-width: 100%;
-  max-height: 90dvh;
-  border-radius: 18px 18px 0 0;
+  max-height: 92dvh;
+  border-radius: 20px 20px 0 0;
 }
 .sheet::backdrop {
   background: rgb(6 14 11 / 0.55);
@@ -121,11 +142,42 @@ label:has(input[type="radio"]:focus-visible) {
   .sheet {
     margin: auto;
     width: 480px;
-    border-radius: 18px;
+    max-height: 88dvh;
+    border-radius: 20px;
+  }
+  .sheet-wide {
+    width: 720px;
   }
 }
 
+/* Dropdowns and the calendar. Placed by src/components/ui/popover.ts. */
+.popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.2);
+}
+
+.toast {
+  position: fixed;
+  inset: auto auto calc(5.5rem + env(safe-area-inset-bottom)) 50%;
+  margin: 0;
+  width: max-content;
+  max-width: min(calc(100vw - 2rem), 30rem);
+  border: 0;
+  transform: translateX(-50%);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .popover:popover-open,
+  .toast:popover-open {
+    animation: fade-in 140ms ease-out;
+  }
   .sheet[open] {
     animation: sheet-in 180ms ease-out;
   }
@@ -137,6 +189,11 @@ label:has(input[type="radio"]:focus-visible) {
   from {
     opacity: 0;
     transform: translateY(24px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 @keyframes skeleton {

@@ -10,7 +10,8 @@ export interface Padding {
   left: number;
 }
 
-export interface MapEvents {
+export interface MapOptions {
+  dark: boolean;
   /** The view stopped changing, and what changed it. */
   onSettle: (cause: "user" | "app" | "resize") => void;
   /** The map can't be shown at all. */
@@ -27,7 +28,7 @@ export interface MapHandle {
   destroy: () => void;
 }
 
-export type CreateMap = (container: HTMLElement, events: MapEvents) => Promise<MapHandle>;
+export type CreateMap = (container: HTMLElement, options: MapOptions) => Promise<MapHandle>;
 
 /** Box around a circle, as [west, south, east, north]. */
 export function boundsAround({ lat, lng }: LatLng, radiusMiles: number): [number, number, number, number] {

@@ -17,6 +17,7 @@ export const theme = {
     muted: "#52605a",
     line: "#d3dad7",
     control: "#dfe5e2",
+    "control-hover": "#d2dad6",
     "control-on": "#ffffff",
     sign: "#00573f",
     "sign-ink": "#ffffff",
@@ -34,6 +35,7 @@ export const theme = {
     muted: "#9daba5",
     line: "#2d3834",
     control: "#222c28",
+    "control-hover": "#2d3934",
     "control-on": "#3d4c46",
     sign: "#00604a",
     "sign-ink": "#ffffff",
@@ -50,5 +52,5 @@ const toVars = (colors: Record<string, string>) =>
   Object.entries(colors).map(([name, value]) => `--${name}:${value}`).join(";");
 
 export const themeCss =
-  `:root{color-scheme:light dark;${toVars(theme.light)}}` +
-  `@media (prefers-color-scheme:dark){:root{${toVars(theme.dark)}}}`;
+  `:root{color-scheme:light;${toVars(theme.light)}}` +
+  `:root[data-theme=dark]{color-scheme:dark;${toVars(theme.dark)}}`;

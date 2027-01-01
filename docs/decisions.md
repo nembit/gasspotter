@@ -16,7 +16,7 @@
 
 **Moving the map doesn't search.** A "Search this area" button does. Searching on every drag could use up a day's allowance in minutes.
 
-**The app fills the map when it opens** if location is already allowed, or from the last typed search. It never triggers a permission prompt by itself.
+**The app fills the map the first time it is shown** if location is already allowed, or from the last typed search. It never triggers a permission prompt by itself.
 
 **Demo stations never move.** Each is tied to a real populated place, so the same ones appear however you reach an area, and few land in water.
 
@@ -27,6 +27,16 @@
 **Best value** is price × (gallons to buy + gallons burned on a straight-line round trip). It undercounts real driving, and the app says so.
 
 **Saved stations are IDs only**, so nothing from Google is kept beyond what its terms allow.
+
+**One set of controls.** Every button, field, dropdown, switch, date picker and dialog comes from `src/components/ui/`. Nothing uses the browser's default look, so a new screen should use these instead of styling its own.
+
+**Personal data stays in the browser.** Fill-ups, vehicles, notes and settings are in `localStorage`, listed in `src/lib/backup.ts`. Each has a parser that drops damaged entries, which also makes restoring a backup safe.
+
+**Logging a fill-up at a live station starts blank.** Filling in the name and price would store Google's data. Demo stations do fill them in.
+
+**MPG is measured only between full tanks**, because a partial fill doesn't say how much fuel was used.
+
+**The offline copy holds only the app's own files** (`public/sw.js`). Searches, prices and map tiles are never stored. It is off in development.
 
 **Providers are swappable.** The UI only knows the types in `src/lib/types.ts`. A new source implements `FuelDataProvider` in `src/server/providers/types.ts`. Each price carries its source and whether it may be stored.
 
@@ -43,7 +53,8 @@ src/lib/map/             the two maps and price tag placement
 src/server/              settings, limits, place lookup, providers, report storage
 src/app/api/stations/    station search
 src/app/api/reports/     driver price reports
-src/components/          interface
+src/components/          screens
+src/components/ui/       shared controls
 scripts/                 mock Google server, live check, icons, map worker copy
 tests/                   automated tests
 ```

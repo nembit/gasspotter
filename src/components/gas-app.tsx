@@ -1,29 +1,43 @@
 "use client";
-import { ChevronDown, ChevronUp, CircleAlert, MapPin, RefreshCw, Star, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, EyeOff, MapPin, RefreshCw, Scale, SlidersHorizontal, Star, Target, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { brand } from "@/config/brand";
 import { formatMiles } from "@/lib/geo";
 import type { MapConfig } from "@/lib/map/types";
 import { formatPrice } from "@/lib/price";
-import {
-  DEFAULT_PREFERENCES, NO_RECENTS, NO_SAVED, parsePreferences, parseRecents, parseSaved, type Preferences,
-} from "@/lib/preferences";
+import { KEYS } from "@/lib/backup";
+import { applyFilters, areaPrices, countFilters, NO_FILTERS } from "@/lib/filters";
+import { parseRecents, type Preferences } from "@/lib/preferences";
 import { nearestPriced, pickBest, radiusToReach, sortStations, tripCost, withinRadius } from "@/lib/stations";
 import {
-  FUEL_GRADES, GRADE_LABELS, MAX_RADIUS_MILES, RADIUS_OPTIONS,
+  GRADE_LABELS, MAX_RADIUS_MILES, RADIUS_OPTIONS,
   type ApiError, type DataMode, type SearchResult, type Station,
 } from "@/lib/types";
 import { canRetry, useStationSearch, type SearchKind } from "@/lib/use-station-search";
-import { useStoredState } from "@/lib/use-stored-state";
+import { useTheme } from "@/lib/theme";
+import { useOfflineCopy } from "@/lib/use-offline-copy";
+import {
+  useFilters, useHiddenIds, usePreferences, useRecents, useSavedIds, useSettings,
+} from "@/lib/user-data";
+import { AppNav, type View } from "./app-nav";
+import { AreaPricesStrip } from "./area-prices";
 import { BestStation } from "./best-station";
-import { NumberField } from "./number-field";
+import { CompareDialog } from "./compare-dialog";
+import { FillUpDialog, GRADE_OPTIONS, type FillUpDraft } from "./fill-up-dialog";
+import { FiltersDialog } from "./filters-dialog";
+import { LogView } from "./log-view";
 import { SearchForm } from "./search-form";
-import { Segmented } from "./segmented";
+import { SettingsView } from "./settings-view";
 import { StationDialog } from "./station-dialog";
 import { StationMap, type Camera } from "./station-map";
 import { StationRow } from "./station-row";
+import { ToolsView } from "./tools-view";
+import { Button, Chip } from "./ui/button";
+import { CARD } from "./ui/card";
+import { NumberField } from "./ui/field";
+import { Segmented } from "./ui/segmented";
+import { toast, Toaster } from "./ui/toast";
 
-const GRADE_OPTIONS = FUEL_GRADES.map((value) => ({ value, label: GRADE_LABELS[value] }));
 const DISTANCE_OPTIONS = RADIUS_OPTIONS.map((value) => ({
   value,
   label: String(value),
@@ -34,17 +48,37 @@ const SORT_OPTIONS = [
   { value: "value", label: "Best value" },
   { value: "distance", label: "Nearest" },
 ] as const;
-const RECENTS_KEY = "gas:recents";
+const MAX_COMPARED = 3;
 const ROWS_AT_FIRST = 30;
 
-export function GasApp({ mode, usingMockServer, mapConfig }: {
+export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdding }: {
   mode: DataMode;
   usingMockServer: boolean;
   mapConfig: MapConfig;
+  initialView: View;
+  /** Opens with a new fill-up, for the home-screen shortcut. */
+  startAdding: boolean;
 }) {
-  const [preferences, setPreferences] = useStoredState("gas:preferences", DEFAULT_PREFERENCES, parsePreferences);
-  const [recents, setRecents] = useStoredState(RECENTS_KEY, NO_RECENTS, parseRecents);
-  const [savedIds, setSavedIds] = useStoredState("gas:saved", NO_SAVED, parseSaved);
+  const [preferences, setPreferences] = usePreferences();
+  const [recents, setRecents] = useRecents();
+  const [savedIds, setSavedIds] = useSavedIds();
+  const [hiddenIds, setHiddenIds] = useHiddenIds();
+  const [filters, setFilters] = useFilters();
+  const [settings] = useSettings();
+  const dark = useTheme(settings.theme);
+  useOfflineCopy();
+  const [view, setView] = useState<View>(initialView);
+  const [draft, setDraft] = useState<FillUpDraft | null>(null);
+  useEffect(() => {
+    if (!startAdding) return;
+    // After the first paint, once this browser's saved vehicles are loaded.
+    const frame = requestAnimationFrame(() => setDraft({}));
+    return () => cancelAnimationFrame(frame);
+  }, [startAdding]);
+  const [nameFilter, setNameFilter] = useState("");
+  const [filtering, setFiltering] = useState(false);
+  const [comparedIds, setComparedIds] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [editing, setEditing] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -70,7 +104,7 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
   );
   const search = useStationSearch(onFound);
   const { result, busy, error } = search;
-  useOpeningSearch(search.searchDevice, search.searchText);
+  useOpeningSearch(view === "map", search.searchDevice, search.searchText);
 
   const setRadius = (radius: Preferences["radius"]) => {
     update({ radius });
@@ -79,9 +113,18 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
   };
 
   const nearby = useMemo(() => (result ? withinRadius(result.stations, radius) : []), [result, radius]);
-  const savedNearby = useMemo(() => nearby.filter((s) => savedIds.includes(s.id)), [nearby, savedIds]);
+  const matching = useMemo(
+    () => applyFilters(nearby, grade, filters, nameFilter, hiddenIds, now),
+    [nearby, grade, filters, nameFilter, hiddenIds, now],
+  );
+  const savedNearby = useMemo(() => matching.filter((s) => savedIds.includes(s.id)), [matching, savedIds]);
   const showingSaved = savedOnly && savedNearby.length > 0;
-  const inRange = showingSaved ? savedNearby : nearby;
+  const inRange = showingSaved ? savedNearby : matching;
+  const area = useMemo(() => areaPrices(nearby, grade, now), [nearby, grade, now]);
+  const filterCount = countFilters(filters, nameFilter);
+  const onTarget = settings.targetMills === null || grade !== "regular"
+    ? 0
+    : inRange.filter((s) => (s.prices.regular?.priceMills ?? Infinity) <= settings.targetMills!).length;
   const { gallons, mpg } = preferences;
   const trip = useMemo(() => (sort === "value" ? { gallons, mpg } : null), [sort, gallons, mpg]);
   const best = useMemo(() => pickBest(inRange, grade, now, trip ?? undefined), [inRange, grade, now, trip]);
@@ -92,6 +135,33 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
   );
   const rows = showAll ? listed : listed.slice(0, ROWS_AT_FIRST);
   const open = result?.stations.find((s) => s.id === openId) ?? null;
+  const compared = comparedIds.flatMap((id) => result?.stations.find((s) => s.id === id) ?? []);
+
+  const changeView = (next: View) => {
+    setView(next);
+    // Keeps the screen across a reload without adding to the Back history.
+    window.history.replaceState(null, "", next === "map" ? "/" : `/?view=${next}`);
+  };
+  const toggleCompare = (station: Station) => {
+    const ids = compared.map((s) => s.id);
+    if (ids.includes(station.id)) return setComparedIds(ids.filter((id) => id !== station.id));
+    if (ids.length >= MAX_COMPARED) return toast(`You can compare ${MAX_COMPARED} at once. Remove one first`);
+    setComparedIds([...ids, station.id]);
+    setOpenId(null);
+    if (ids.length === 0) toast("Added. Pick another station to compare");
+    else toast(`${ids.length + 1} stations ready`, { label: "Compare", run: () => setComparing(true) });
+  };
+  const hide = (station: Station) => {
+    setHiddenIds([station.id, ...hiddenIds].slice(0, 200));
+    setOpenId(null);
+    toast(`${station.name} hidden`, { label: "Undo", run: () => setHiddenIds(hiddenIds) });
+  };
+  const logAt = (station: Station) => {
+    setOpenId(null);
+    // Only fictional details are filled in: Google's names and prices may not be stored.
+    const isDemo = station.id.startsWith("demo:");
+    setDraft({ grade, ...(isDemo && { place: station.name, priceMills: station.prices[grade]?.priceMills }) });
+  };
 
   const loading = busy === "searching" || (busy === "locating" && result !== null);
   const started = result !== null || loading;
@@ -110,7 +180,14 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <DataBanner mode={mode} usingMockServer={usingMockServer} />
-      <div className={`relative min-h-0 flex-1 lg:flex ${hasMap ? "" : "max-lg:flex max-lg:flex-col lg:justify-center"}`}>
+      <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
+      <AppNav view={view} onView={changeView} />
+      <div className="relative min-h-0 min-w-0 flex-1">
+      {view === "log" && <LogView now={now} />}
+      {view === "tools" && <ToolsView priceMills={best?.station.prices[grade]?.priceMills ?? null} />}
+      {view === "settings" && <SettingsView now={now} />}
+      {/* Stays mounted behind other screens, so returning to the map costs no new search or map load. */}
+      <div inert={view !== "map"} className={`relative h-full lg:flex ${hasMap ? "" : "max-lg:flex max-lg:flex-col lg:justify-center"}`}>
         {/* On phones this wrapper disappears: the bar floats over the map and the results become a sheet. */}
         <main className="max-lg:contents lg:relative lg:z-10 lg:flex lg:w-[26rem] lg:shrink-0 lg:flex-col lg:bg-page lg:shadow-xl">
           <div
@@ -133,7 +210,7 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
               <>
                 <h1 className="sr-only">Gas prices{result && `: ${result.origin.label}`}</h1>
                 <Brand className="max-lg:hidden" />
-                <div className="max-lg:rounded-2xl max-lg:border max-lg:border-line max-lg:bg-surface max-lg:shadow-md">
+                <div className="max-lg:rounded-card max-lg:border max-lg:border-line max-lg:bg-surface max-lg:shadow-md">
                   <button
                     type="button"
                     aria-expanded={editing}
@@ -151,7 +228,7 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
                   </button>
                   {editing && <div className="pt-1 pb-3 max-lg:px-3.5">{form(false)}</div>}
                 </div>
-                <div className="max-lg:rounded-xl max-lg:shadow-md">
+                <div className="max-lg:rounded-control max-lg:shadow-md">
                   <Segmented legend="Fuel" hideLegend name="grade" options={GRADE_OPTIONS} value={grade} onChange={(grade) => update({ grade })} />
                 </div>
                 {errorNotice}
@@ -168,10 +245,28 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
                   <p className="sr-only" role="status">{summarize(inRange, best?.station ?? null, grade, radius, trip !== null)}</p>
                   {best ? (
                     <BestStation pick={best} grade={grade} now={now} trip={trip} onDetails={() => setOpenId(best.station.id)} />
+                  ) : inRange.length === 0 && nearby.length > 0 ? (
+                    <div className={`${CARD} p-5`}>
+                      <p className="text-lg font-semibold">No stations match</p>
+                      <p className="mt-1 text-muted">
+                        {nearby.length} {nearby.length === 1 ? "station is" : "stations are"} filtered out or hidden.
+                      </p>
+                      <Button
+                        variant="primary"
+                        className="mt-4"
+                        onClick={() => {
+                          if (filterCount === 0) return setHiddenIds(hiddenIds.filter((id) => !nearby.some((s) => s.id === id)));
+                          setFilters(NO_FILTERS);
+                          setNameFilter("");
+                        }}
+                      >
+                        {filterCount === 0 ? "Show hidden stations" : "Clear filters"}
+                      </Button>
+                    </div>
                   ) : inRange.length === 0 ? (
                     <NoStations stations={result.stations} radius={radius} place={result.origin.label} onRadius={setRadius} />
                   ) : (
-                    <p className="rounded-xl border border-line bg-surface p-4">
+                    <p className={`${CARD} p-4`}>
                       No {GRADE_LABELS[grade].toLowerCase()} prices here right now. Try a longer distance or another fuel.
                     </p>
                   )}
@@ -185,6 +280,13 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
                         Your device’s location may be off by {formatMiles(search.accuracyMiles)}. A ZIP code will be more exact.
                       </p>
                     )}
+                    {onTarget > 0 && (
+                      <p className="flex items-center gap-2 font-medium text-accent">
+                        <Target className="size-5 shrink-0" aria-hidden="true" />
+                        {onTarget} {onTarget === 1 ? "station is" : "stations are"} at or under your {formatPrice(settings.targetMills!)} target
+                      </p>
+                    )}
+                    {area && <AreaPricesStrip area={area} grade={grade} bestId={best?.station.id ?? null} />}
                     <Segmented legend="Distance in miles" name="radius" options={DISTANCE_OPTIONS} value={radius} onChange={setRadius} />
 
                     <div className="flex items-center justify-between gap-3">
@@ -202,7 +304,7 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
                         type="button"
                         onClick={search.refresh}
                         disabled={busy !== null}
-                        className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted disabled:opacity-70"
+                        className="-mr-2 flex min-h-12 items-center gap-2 rounded-control px-2 text-sm text-muted transition-colors hover:bg-control disabled:opacity-60"
                       >
                         <span>
                           <span className="sr-only">Refresh prices. </span>
@@ -217,35 +319,48 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
                     )}
                     {trip && inRange.length > 0 && (
                       <div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <NumberField label="Gallons to buy" value={gallons} onChange={(gallons) => update({ gallons })} />
+                        <div className="grid grid-cols-2 gap-3">
+                          <NumberField label="Gallons to buy" unit="gal" value={gallons} onChange={(gallons) => update({ gallons })} />
                           <NumberField label="Your MPG" value={mpg} onChange={(mpg) => update({ mpg })} />
                         </div>
                         <p className="mt-2 text-sm text-muted">Counts the gas for a straight-line trip there and back. Real drives are longer.</p>
                       </div>
                     )}
-                    {savedNearby.length > 0 && (
-                      <button
-                        type="button"
-                        aria-pressed={showingSaved}
-                        onClick={() => setSavedOnly(!savedOnly)}
-                        className={`flex min-h-11 items-center gap-2 rounded-xl px-4 font-medium ${showingSaved ? "bg-accent text-accent-ink" : "bg-control"}`}
-                      >
-                        <Star className={`size-4 ${showingSaved ? "fill-current" : ""}`} aria-hidden="true" />
-                        Saved only ({savedNearby.length})
-                      </button>
+                    {nearby.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        <Chip on={filterCount > 0} onClick={() => setFiltering(true)}>
+                          <SlidersHorizontal className="size-4" aria-hidden="true" />
+                          Filters{filterCount > 0 && ` (${filterCount})`}
+                        </Chip>
+                        {savedNearby.length > 0 && (
+                          <Chip on={showingSaved} aria-pressed={showingSaved} onClick={() => setSavedOnly(!savedOnly)}>
+                            <Star className={`size-4 ${showingSaved ? "fill-current" : ""}`} aria-hidden="true" />
+                            Saved ({savedNearby.length})
+                          </Chip>
+                        )}
+                        {compared.length > 0 && (
+                          <Chip onClick={() => setComparing(true)}>
+                            <Scale className="size-4" aria-hidden="true" />
+                            Compare ({compared.length})
+                          </Chip>
+                        )}
+                        {nearby.some((s) => hiddenIds.includes(s.id)) && (
+                          <Chip onClick={() => setHiddenIds(hiddenIds.filter((id) => !nearby.some((s) => s.id === id)))}>
+                            <EyeOff className="size-4" aria-hidden="true" />
+                            Show hidden ({nearby.filter((s) => hiddenIds.includes(s.id)).length})
+                          </Chip>
+                        )}
+                      </div>
                     )}
                     {rows.length > 0 && (
-                      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+                      <ul className={`${CARD} divide-y divide-line overflow-hidden`}>
                         {rows.map((station) => (
-                          <StationRow key={station.id} station={station} grade={grade} now={now} saved={savedIds.includes(station.id)} tripMills={trip && tripCost(station, grade, trip)} onDetails={() => setOpenId(station.id)} />
+                          <StationRow key={station.id} station={station} grade={grade} now={now} saved={savedIds.includes(station.id)} average={area?.average ?? null} tripMills={trip && tripCost(station, grade, trip)} onDetails={() => setOpenId(station.id)} />
                         ))}
                       </ul>
                     )}
                     {rows.length < listed.length && (
-                      <button type="button" onClick={() => setShowAll(true)} className="min-h-12 w-full rounded-xl bg-control font-semibold">
-                        Show {listed.length - rows.length} more
-                      </button>
+                      <Button className="w-full" onClick={() => setShowAll(true)}>Show {listed.length - rows.length} more</Button>
                     )}
                     <CoverageNote
                       capped={result.coverage.capped}
@@ -269,6 +384,7 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
           <div className={`absolute inset-x-0 top-0 lg:static lg:relative lg:flex-1 ${started ? "bottom-[13.25rem] lg:bottom-0" : "bottom-0"}`}>
             <StationMap
               config={mapConfig}
+              dark={dark}
               camera={camera}
               origin={result?.origin ?? null}
               stations={inRange}
@@ -288,6 +404,34 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
           </div>
         )}
       </div>
+      </div>
+      </div>
+
+      {filtering && (
+        <FiltersDialog
+          filters={filters}
+          name={nameFilter}
+          count={matching.length}
+          onFilters={setFilters}
+          onName={setNameFilter}
+          onClose={() => setFiltering(false)}
+        />
+      )}
+      {comparing && compared.length > 0 && (
+        <CompareDialog
+          stations={compared}
+          grade={grade}
+          trip={{ gallons, mpg }}
+          now={now}
+          onRemove={(id) => {
+            setComparedIds(comparedIds.filter((x) => x !== id));
+            if (compared.length === 1) setComparing(false);
+          }}
+          onClose={() => setComparing(false)}
+        />
+      )}
+      {draft && <FillUpDialog draft={draft} onClose={() => setDraft(null)} />}
+      <Toaster />
 
       {open && (
         <StationDialog
@@ -296,7 +440,12 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
           grade={grade}
           now={now}
           preferences={preferences}
+          area={area}
           saved={savedIds.includes(open.id)}
+          comparing={comparedIds.includes(open.id)}
+          onToggleCompare={() => toggleCompare(open)}
+          onLog={() => logAt(open)}
+          onHide={() => hide(open)}
           onToggleSaved={() =>
             setSavedIds(savedIds.includes(open.id) ? savedIds.filter((id) => id !== open.id) : [open.id, ...savedIds].slice(0, 200))
           }
@@ -310,26 +459,26 @@ export function GasApp({ mode, usingMockServer, mapConfig }: {
 }
 
 /**
- * Fills the map as soon as the app opens: the device's location if the user already
+ * Fills the map the first time it is shown: the device's location if the user already
  * allowed it, otherwise their last typed search. Never triggers a permission prompt.
  */
-function useOpeningSearch(searchDevice: () => void, searchText: (query: string) => void) {
+function useOpeningSearch(mapShown: boolean, searchDevice: () => void, searchText: (query: string) => void) {
   const done = useRef(false);
   useEffect(() => {
-    if (done.current) return;
+    if (done.current || !mapShown) return; // opening to another screen shouldn't use up a search
     done.current = true;
     void (async () => {
       const permission = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
       if (permission?.state === "granted") return searchDevice();
       let last: string | undefined;
       try {
-        last = parseRecents(JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]"))[0];
+        last = parseRecents(JSON.parse(localStorage.getItem(KEYS.recents) ?? "[]"))[0];
       } catch {
         // Storage blocked or corrupt: show the search form.
       }
       if (last) searchText(last);
     })();
-  }, [searchDevice, searchText]);
+  }, [mapShown, searchDevice, searchText]);
 }
 
 /** Height of the bar floating over the map. Zero on large screens, where nothing overlaps it. */
@@ -422,9 +571,8 @@ function Sheet({ floating, open, onOpen, busy, children }: {
 
 function Brand({ className = "" }: { className?: string }) {
   return (
-    <div className={`flex items-center gap-2.5 ${className}`}>
-      <LogoMark />
-      <span className="text-xl font-semibold tracking-tight">{brand.name}</span>
+    <div className={className}>
+      <span className="font-sign text-3xl leading-none font-bold">{brand.name}</span>
     </div>
   );
 }
@@ -445,15 +593,13 @@ function ErrorNotice({ error, onRetry, children }: { error: ApiError; onRetry?: 
     void box.current?.scrollIntoView({ block: "nearest" });
   }, [error]);
   return (
-    <div ref={box} role="alert" className="flex scroll-mt-14 items-start gap-3 rounded-2xl border border-danger bg-surface p-4">
+    <div ref={box} role="alert" className="flex scroll-mt-14 items-start gap-3 rounded-card border border-danger bg-surface p-4">
       <CircleAlert className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
       <div>
         <p className="font-medium">{error.message}</p>
         {children && <p className="mt-0.5 text-sm text-muted">{children}</p>}
         {onRetry && (
-          <button type="button" onClick={onRetry} className="mt-2 min-h-11 rounded-xl bg-control px-4 font-semibold">
-            Try again
-          </button>
+          <Button className="mt-3" onClick={onRetry}>Try again</Button>
         )}
       </div>
     </div>
@@ -469,7 +615,7 @@ function NoStations({ stations, radius, place, onRadius }: {
   const wider = stations.length > 0 ? radiusToReach(stations) : null;
   const nearest = Math.min(...stations.map((s) => s.distanceMiles));
   return (
-    <div className="rounded-2xl border border-line bg-surface p-6">
+    <div className={`${CARD} p-5`}>
       <p className="text-lg font-semibold">
         {wider ? `Nothing within ${radius} ${radius === 1 ? "mile" : "miles"}` : `No gas stations found within ${MAX_RADIUS_MILES} miles`}
       </p>
@@ -477,9 +623,7 @@ function NoStations({ stations, radius, place, onRadius }: {
         {wider ? `The nearest station is ${formatMiles(nearest)} away.` : `Try a different place than ${place}.`}
       </p>
       {wider && (
-        <button type="button" onClick={() => onRadius(wider)} className="mt-4 min-h-12 rounded-xl bg-accent px-5 font-semibold text-accent-ink">
-          Show stations within {wider} miles
-        </button>
+        <Button variant="primary" className="mt-4" onClick={() => onRadius(wider)}>Show stations within {wider} miles</Button>
       )}
     </div>
   );
@@ -498,7 +642,7 @@ function CoverageNote({ capped, reachMiles, radius, wideRadius, busy, widening, 
   if (!capped || reachMiles >= radius) return null;
   const searchedWide = wideRadius >= radius;
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface p-4">
+    <div className={`${CARD} flex items-start gap-3 p-4`}>
       <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden="true" />
       <div>
         <p>
@@ -507,9 +651,9 @@ function CoverageNote({ capped, reachMiles, radius, wideRadius, busy, widening, 
             : `Google lists 20 stations per search, and the nearest 20 end ${formatMiles(reachMiles)} away.`}
         </p>
         {!searchedWide && (
-          <button type="button" onClick={onWiden} disabled={busy} className="mt-2 min-h-11 rounded-xl bg-control px-4 font-semibold disabled:opacity-70">
+          <Button className="mt-3" onClick={onWiden} disabled={busy}>
             {widening ? "Looking…" : `Add stations up to ${radius} miles out`}
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -521,8 +665,8 @@ function LoadingResults() {
     <div>
       <p role="status" className="sr-only">Loading gas prices</p>
       <div className="skeleton space-y-4" aria-hidden="true">
-        <div className="h-40 rounded-2xl bg-control" />
-        <div className="divide-y divide-line rounded-2xl border border-line bg-surface">
+        <div className="h-40 rounded-card bg-control" />
+        <div className={`${CARD} divide-y divide-line`}>
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="flex items-center gap-5 px-5 py-4">
               <div className="h-9 w-20 rounded-lg bg-control" />
@@ -535,18 +679,6 @@ function LoadingResults() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** A fuel drop that doubles as an upside-down map pin. */
-function LogoMark() {
-  return (
-    <svg viewBox="0 0 64 64" className="size-9" aria-hidden="true">
-      <rect width="64" height="64" rx="15" fill="var(--sign)" />
-      <rect x="4.5" y="4.5" width="55" height="55" rx="11" fill="none" stroke="var(--sign-ink)" strokeWidth="2.5" />
-      <path fill="var(--sign-ink)" d="M32 13C32 13 19 28.5 19 38a13 13 0 0 0 26 0C45 28.5 32 13 32 13Z" />
-      <circle cx="32" cy="38" r="5" fill="var(--sign)" />
-    </svg>
   );
 }
 

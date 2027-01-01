@@ -19,8 +19,9 @@ export interface Camera {
   radius: number;
 }
 
-export function StationMap({ config, camera, origin, stations, bestId, grade, now, busy, topInset, measureTopInset, onSelect, onSearchArea, onFail }: {
+export function StationMap({ config, dark, camera, origin, stations, bestId, grade, now, busy, topInset, measureTopInset, onSelect, onSearchArea, onFail }: {
   config: MapConfig;
+  dark: boolean;
   camera: Camera | null;
   origin: LatLng | null;
   stations: Station[];
@@ -57,6 +58,7 @@ export function StationMap({ config, camera, origin, stations, bestId, grade, no
 
     const create = browserKey ? createGoogleMap(browserKey) : createOpenMap;
     create(element, {
+      dark,
       onSettle(cause) {
         if (stopped) return;
         setView((n) => n + 1);
@@ -78,7 +80,7 @@ export function StationMap({ config, camera, origin, stations, bestId, grade, no
       element.remove();
       setMap(null);
     };
-  }, [browserKey]);
+  }, [browserKey, dark]);
 
   useEffect(() => {
     if (!map || !camera) return;
@@ -167,7 +169,7 @@ export function StationMap({ config, camera, origin, stations, bestId, grade, no
           type="button"
           onClick={searchHere}
           style={{ top: topInset + 12 }}
-          className="absolute left-1/2 z-10 flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-5 font-semibold whitespace-nowrap text-accent-ink shadow-lg"
+          className="absolute left-1/2 z-10 flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-5 font-semibold whitespace-nowrap text-accent-ink shadow-lg transition-colors hover:bg-accent/90"
         >
           <Search className="size-4.5" aria-hidden="true" />
           Search this area

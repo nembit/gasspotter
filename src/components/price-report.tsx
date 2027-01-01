@@ -1,10 +1,13 @@
 "use client";
 import { Users } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { getFreshness } from "@/lib/freshness";
 import { formatPrice } from "@/lib/price";
-import { parseReportedPrice } from "@/lib/reports";
 import { FUEL_GRADES, GRADE_LABELS, type ApiError, type CommunityReport, type FuelGrade, type Station } from "@/lib/types";
+import { GRADE_OPTIONS } from "./fill-up-dialog";
+import { Button } from "./ui/button";
+import { PriceField } from "./ui/field";
+import { Select } from "./ui/select";
 
 /** Further than this from the listed price is probably a typo, so ask once more. */
 const SURPRISING_DIFFERENCE = 0.15;
@@ -17,15 +20,11 @@ export function PriceReport({ station, initialGrade, now, onReported }: {
 }) {
   const [open, setOpen] = useState(false);
   const [grade, setGrade] = useState(initialGrade);
-  const [text, setText] = useState("");
+  const [mills, setMills] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [doubleChecked, setDoubleChecked] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
-  const inputId = useId();
-  const gradeId = useId();
-  const messageId = useId();
 
-  const mills = parseReportedPrice(text);
   const report = station.reports?.[grade];
   const listed = station.prices[grade];
   const surprising = mills !== null && listed && Math.abs(mills / listed.priceMills - 1) > SURPRISING_DIFFERENCE;
@@ -44,7 +43,7 @@ export function PriceReport({ station, initialGrade, now, onReported }: {
       const saved = body as CommunityReport;
       onReported(grade, saved);
       setOpen(false);
-      setText("");
+      setMills(null);
       setDoubleChecked(false);
       setMessage({
         error: false,
@@ -67,7 +66,7 @@ export function PriceReport({ station, initialGrade, now, onReported }: {
   };
 
   return (
-    <section className="mt-5 border-t border-line pt-5">
+    <section className="mt-6 border-t border-line pt-6">
       <h3 className="font-semibold">At this station?</h3>
       {FUEL_GRADES.map((g) => {
         const r = station.reports?.[g];
@@ -75,27 +74,21 @@ export function PriceReport({ station, initialGrade, now, onReported }: {
       })}
 
       {report && !report.mine && !open && grade === initialGrade && (
-        <button
-          type="button"
-          disabled={sending}
-          onClick={() => send(report.priceMills)}
-          className="mt-3 min-h-12 w-full rounded-xl bg-accent px-4 font-semibold text-accent-ink disabled:opacity-70"
-        >
+        <Button variant="primary" className="mt-3 w-full" disabled={sending} onClick={() => send(report.priceMills)}>
           I see {formatPrice(report.priceMills)} too
-        </button>
+        </Button>
       )}
 
       {!open ? (
-        <button
-          type="button"
+        <Button
+          className="mt-3 w-full"
           onClick={() => {
             setOpen(true);
             setMessage(null);
           }}
-          className="mt-3 min-h-12 w-full rounded-xl bg-control px-4 font-semibold"
         >
           Report a price
-        </button>
+        </Button>
       ) : (
         <form
           noValidate
@@ -110,59 +103,38 @@ export function PriceReport({ station, initialGrade, now, onReported }: {
             void send(mills);
           }}
         >
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label htmlFor={gradeId} className="mb-1 block text-sm text-muted">Fuel</label>
-              <select
-                id={gradeId}
-                value={grade}
-                onChange={(e) => changeGrade(e.target.value as FuelGrade)}
-                className="min-h-12 w-full rounded-xl border border-line bg-surface px-3 text-base"
-              >
-                {FUEL_GRADES.map((g) => <option key={g} value={g}>{GRADE_LABELS[g]}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor={inputId} className="mb-1 block text-sm text-muted">Price on the sign</label>
-              <input
-                id={inputId}
-                autoFocus
-                inputMode="decimal"
-                autoComplete="off"
-                maxLength={7}
-                placeholder="3.19"
-                value={text}
-                aria-describedby={message ? messageId : undefined}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  setDoubleChecked(false);
-                  setMessage(null);
-                }}
-                className="min-h-12 w-full rounded-xl border border-line bg-surface px-3 text-base tabular-nums placeholder:text-muted"
-              />
-            </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Select label="Fuel" options={GRADE_OPTIONS} value={grade} onChange={changeGrade} />
+            <PriceField
+              label="Price on the sign"
+              autoFocus
+              value={mills}
+              onChange={(next) => {
+                setMills(next);
+                setDoubleChecked(false);
+                setMessage(null);
+              }}
+            />
           </div>
-          <div className="mt-2 flex gap-2">
-            <button type="submit" disabled={sending} className="min-h-12 flex-1 rounded-xl bg-accent px-4 font-semibold text-accent-ink disabled:opacity-70">
-              {sending ? "Sending…" : mills === null ? "Send report" : `Send ${formatPrice(mills)}`}
-            </button>
-            <button
-              type="button"
+          <div className="mt-3 flex gap-2">
+            <Button
               onClick={() => {
                 setOpen(false);
-                setMessage(null);
+                setMills(null);
                 changeGrade(initialGrade);
               }}
-              className="min-h-12 rounded-xl bg-control px-4 font-semibold"
             >
               Cancel
-            </button>
+            </Button>
+            <Button type="submit" variant="primary" disabled={sending} className="flex-1">
+              {sending ? "Sending…" : mills === null ? "Send report" : `Send ${formatPrice(mills)}`}
+            </Button>
           </div>
           <p className="mt-2 text-sm text-muted">Only report while parked. Use the credit price if the sign shows two.</p>
         </form>
       )}
       {message && (
-        <p id={messageId} role={message.error ? "alert" : "status"} className={`mt-2 font-medium ${message.error ? "text-danger" : "text-accent"}`}>
+        <p role={message.error ? "alert" : "status"} className={`mt-2 font-medium ${message.error ? "text-danger" : "text-accent"}`}>
           {message.text}
         </p>
       )}

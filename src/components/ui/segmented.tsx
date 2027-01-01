@@ -12,11 +12,11 @@ export function Segmented<T extends string | number>({
   return (
     <fieldset className="min-w-0">
       <legend className={hideLegend ? "sr-only" : "mb-1.5 text-sm font-medium text-muted"}>{legend}</legend>
-      <div className="flex rounded-xl bg-control p-1">
+      <div className="flex min-h-12 rounded-control bg-control p-1">
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex min-h-11 flex-1 items-center justify-center rounded-lg px-1 text-center text-[0.9375rem] font-medium text-muted has-checked:bg-control-on has-checked:font-semibold has-checked:text-ink has-checked:shadow-sm"
+            className="flex min-h-10 flex-1 items-center justify-center rounded-lg px-1 text-center text-[0.9375rem] font-medium text-muted transition-colors hover:text-ink has-checked:bg-control-on has-checked:font-semibold has-checked:text-ink has-checked:shadow-sm"
           >
             <input
               type="radio"

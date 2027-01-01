@@ -1,25 +1,36 @@
-import { Navigation, Star, Users } from "lucide-react";
-import { googleDirectionsUrl } from "@/lib/directions";
+"use client";
+import { Navigation, NotebookPen, Star, Target, Users } from "lucide-react";
+import { directionsUrl } from "@/lib/directions";
+import { versusAverage } from "@/lib/filters";
 import { formatMiles } from "@/lib/geo";
 import { formatDollars, formatPrice } from "@/lib/price";
 import type { FuelGrade, Station } from "@/lib/types";
+import { useNotes, useSettings } from "@/lib/user-data";
 import { Freshness } from "./freshness";
 import { Price } from "./price";
+import { buttonStyle } from "./ui/button";
 
-export function StationRow({ station, grade, now, saved, tripMills, onDetails }: {
+export function StationRow({ station, grade, now, saved, average, tripMills, onDetails }: {
   station: Station;
   grade: FuelGrade;
   now: number;
   saved: boolean;
+  /** Average price around here, when there are enough stations for one. */
+  average: number | null;
   /** Total for the fill-up including the drive, when ranking by value. */
   tripMills: number | null;
   onDetails: () => void;
 }) {
+  const [{ targetMills, mapApp }] = useSettings();
+  const [notes] = useNotes();
+  const note = notes[station.id];
   const price = station.prices[grade];
+  const standing = price && average !== null ? versusAverage(price.priceMills, average) : null;
+  const onTarget = price && grade === "regular" && targetMills !== null && price.priceMills <= targetMills;
   const report = station.reports?.[grade];
   const fromDrivers = price?.source === "community";
   return (
-    <li className="relative flex items-center gap-3.5 px-4 py-3.5 hover:bg-page/60 sm:gap-5 sm:px-5">
+    <li className="relative flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-page/60 sm:gap-5 sm:px-5">
       <div className="w-[5.5rem] shrink-0">
         {price ? (
           <Price mills={price.priceMills} className="text-[2.25rem]" />
@@ -46,6 +57,19 @@ export function StationRow({ station, grade, now, saved, tripMills, onDetails }:
           {price && <Freshness observedAt={price.observedAt} now={now} short />}
           {station.status === "temporarily_closed" && <span className="font-medium text-warn">Temporarily closed</span>}
         </p>
+        {standing && <p className="text-sm text-muted">{standing}</p>}
+        {onTarget && (
+          <p className="flex items-center gap-1 text-sm font-medium text-accent">
+            <Target className="size-3.5 shrink-0" aria-hidden="true" />
+            At your target
+          </p>
+        )}
+        {note && (
+          <p className="flex items-center gap-1 text-sm text-muted">
+            <NotebookPen className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{note}</span>
+          </p>
+        )}
         {tripMills !== null && Number.isFinite(tripMills) && (
           <p className="text-sm font-medium">{formatDollars(tripMills)} with the drive</p>
         )}
@@ -57,11 +81,11 @@ export function StationRow({ station, grade, now, saved, tripMills, onDetails }:
         )}
       </div>
       <a
-        href={googleDirectionsUrl(station)}
+        href={directionsUrl(mapApp, station)}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Directions to ${station.name}`}
-        className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-control text-accent"
+        className={buttonStyle("secondary", "relative size-12 shrink-0 px-0 text-accent")}
       >
         <Navigation className="size-5" aria-hidden="true" />
       </a>

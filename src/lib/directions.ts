@@ -1,3 +1,4 @@
+import type { MapApp } from "./settings";
 import type { Station } from "./types";
 
 export function googleDirectionsUrl(station: Station): string {
@@ -17,3 +18,10 @@ export function appleDirectionsUrl(station: Station): string {
     dirflg: "d",
   })}`;
 }
+
+export function wazeDirectionsUrl(station: Station): string {
+  return `https://waze.com/ul?${new URLSearchParams({ ll: `${station.lat},${station.lng}`, navigate: "yes" })}`;
+}
+
+export const directionsUrl = (app: MapApp, station: Station) =>
+  ({ google: googleDirectionsUrl, apple: appleDirectionsUrl, waze: wazeDirectionsUrl })[app](station);

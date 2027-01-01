@@ -1,11 +1,14 @@
+"use client";
 import { Navigation } from "lucide-react";
-import { googleDirectionsUrl } from "@/lib/directions";
+import { directionsUrl } from "@/lib/directions";
 import { formatMiles } from "@/lib/geo";
 import { formatDollars } from "@/lib/price";
 import { tripCost, type BestPick, type Trip } from "@/lib/stations";
 import { GRADE_LABELS, type FuelGrade } from "@/lib/types";
+import { useSettings } from "@/lib/user-data";
 import { Freshness } from "./freshness";
 import { Price } from "./price";
+import { Button, buttonStyle } from "./ui/button";
 
 /** The answer most people came for, drawn as a highway guide sign. */
 export function BestStation({ pick, grade, now, trip, onDetails }: {
@@ -16,6 +19,7 @@ export function BestStation({ pick, grade, now, trip, onDetails }: {
   trip: Trip | null;
   onDetails: () => void;
 }) {
+  const [{ mapApp }] = useSettings();
   const { station, isCurrent } = pick;
   const price = station.prices[grade]!;
   return (
@@ -36,18 +40,11 @@ export function BestStation({ pick, grade, now, trip, onDetails }: {
         </div>
       </div>
       <div className="mt-3 flex gap-2">
-        <a
-          href={googleDirectionsUrl(station)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-sign-ink px-4 font-semibold text-sign"
-        >
-          <Navigation className="size-4.5" aria-hidden="true" />
+        <a href={directionsUrl(mapApp, station)} target="_blank" rel="noopener noreferrer" className={buttonStyle("sign", "flex-1")}>
+          <Navigation className="size-5" aria-hidden="true" />
           Directions
         </a>
-        <button type="button" onClick={onDetails} className="min-h-11 rounded-xl border-2 border-sign-ink px-4 font-semibold">
-          Details
-        </button>
+        <Button variant="signOutline" onClick={onDetails}>Details</Button>
       </div>
     </section>
   );

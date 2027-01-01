@@ -27,7 +27,7 @@ function loadGoogleMaps(key: string): Promise<void> {
 
 export const createGoogleMap =
   (key: string): CreateMap =>
-  async (container, { onSettle, onFail }) => {
+  async (container, { dark, onSettle, onFail }) => {
     window.gm_authFailure = onFail; // Google calls this global when it rejects the key
     await loadGoogleMaps(key);
 
@@ -38,7 +38,7 @@ export const createGoogleMap =
       zoomControl: true,
       clickableIcons: false,
       gestureHandling: "greedy",
-      colorScheme: "FOLLOW_SYSTEM",
+      colorScheme: dark ? "DARK" : "LIGHT",
     });
 
     /** Positions our own HTML on the map. An empty one is also used for pixel math. */
