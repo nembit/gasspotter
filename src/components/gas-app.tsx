@@ -1,7 +1,8 @@
 "use client";
-import { ChevronDown, ChevronUp, CircleAlert, EyeOff, MapPin, RefreshCw, Scale, SlidersHorizontal, Star, Target, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, EyeOff, LocateFixed, MapPin, RefreshCw, Scale, SlidersHorizontal, Star, Target, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { brand } from "@/config/brand";
+import { applyDiscounts, type Discount } from "@/lib/discounts";
 import { withBase } from "@/lib/base-path";
 import { formatMiles } from "@/lib/geo";
 import type { MapConfig } from "@/lib/map/types";
@@ -18,12 +19,13 @@ import { canRetry, useStationSearch, type SearchKind } from "@/lib/use-station-s
 import { useTheme } from "@/lib/theme";
 import { useOfflineCopy } from "@/lib/use-offline-copy";
 import {
-  useFilters, useHiddenIds, usePreferences, useRecents, useSavedIds, useSettings,
+  useDiscounts, useFilters, useHiddenIds, usePreferences, useRecents, useSavedIds, useSettings,
 } from "@/lib/user-data";
 import { AppNav, type View } from "./app-nav";
 import { AreaPricesStrip } from "./area-prices";
 import { BestStation } from "./best-station";
 import { CompareDialog } from "./compare-dialog";
+import { DiscountDialog } from "./discounts";
 import { FillUpDialog, GRADE_OPTIONS, type FillUpDraft } from "./fill-up-dialog";
 import { FiltersDialog } from "./filters-dialog";
 import { LogView } from "./log-view";
@@ -33,7 +35,7 @@ import { StationDialog } from "./station-dialog";
 import { StationMap, type Camera } from "./station-map";
 import { StationRow } from "./station-row";
 import { ToolsView } from "./tools-view";
-import { Button, Chip } from "./ui/button";
+import { Button, Chip, IconButton } from "./ui/button";
 import { CARD } from "./ui/card";
 import { NumberField } from "./ui/field";
 import { Segmented } from "./ui/segmented";
@@ -51,6 +53,8 @@ const SORT_OPTIONS = [
 ] as const;
 const MAX_COMPARED = 3;
 const ROWS_AT_FIRST = 30;
+/** Shown on a first visit in demo mode, so the map never opens empty. */
+const DEMO_PLACE = "Austin, TX";
 
 export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdding }: {
   mode: DataMode;
@@ -65,6 +69,8 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
   const [savedIds, setSavedIds] = useSavedIds();
   const [hiddenIds, setHiddenIds] = useHiddenIds();
   const [filters, setFilters] = useFilters();
+  const [discounts] = useDiscounts();
+  const [discountDraft, setDiscountDraft] = useState<Partial<Discount> | null>(null);
   const [settings] = useSettings();
   const dark = useTheme(settings.theme);
   useOfflineCopy();
@@ -97,15 +103,20 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
       setShowAll(false);
       // After "Search this area" the map is already where the user put it.
       if (kind.via !== "area") setCamera({ center: found.origin, radius });
-      if (kind.via === "text") {
+      if (kind.via === "text" && !(mode === "demo" && kind.query === DEMO_PLACE)) {
         setRecents([kind.query, ...recents.filter((r) => r.toLowerCase() !== kind.query.toLowerCase())].slice(0, 3));
       }
     },
-    [radius, recents, setRecents],
+    [mode, radius, recents, setRecents],
   );
   const search = useStationSearch(onFound);
-  const { result, busy, error } = search;
-  useOpeningSearch(view === "map", search.searchDevice, search.searchText);
+  const { busy, error } = search;
+  // Everything below ranks and shows what this driver would pay.
+  const result = useMemo(
+    () => search.result && { ...search.result, stations: applyDiscounts(search.result.stations, discounts) },
+    [search.result, discounts],
+  );
+  useOpeningSearch(view === "map", search.searchDevice, search.searchText, mode === "demo" ? DEMO_PLACE : null);
 
   const setRadius = (radius: Preferences["radius"]) => {
     update({ radius });
@@ -164,6 +175,11 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
     setDraft({ grade, ...(isDemo && { place: station.name, priceMills: station.prices[grade]?.priceMills }) });
   };
 
+  const discountAt = (station: Station) => {
+    setOpenId(null);
+    setDiscountDraft(station.id.startsWith("demo:") ? { match: station.name.slice(0, 40) } : {}); // as above
+  };
+
   const loading = busy === "searching" || (busy === "locating" && result !== null);
   const started = result !== null || loading;
   const hasMap = mapConfig.kind !== "none" && !mapFailed;
@@ -185,7 +201,7 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
       <AppNav view={view} onView={changeView} />
       <div className="relative min-h-0 min-w-0 flex-1">
       {view === "log" && <LogView now={now} />}
-      {view === "tools" && <ToolsView priceMills={best?.station.prices[grade]?.priceMills ?? null} />}
+      {view === "tools" && <ToolsView canPlan={mode === "demo"} priceMills={best?.station.prices[grade]?.priceMills ?? null} />}
       {view === "settings" && <SettingsView now={now} />}
       {/* Stays mounted behind other screens, so returning to the map costs no new search or map load. */}
       <div inert={view !== "map"} className={`relative h-full lg:flex ${hasMap ? "" : "max-lg:flex max-lg:flex-col lg:justify-center"}`}>
@@ -212,11 +228,12 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
                 <h1 className="sr-only">Gas prices{result && `: ${result.origin.label}`}</h1>
                 <Brand className="max-lg:hidden" />
                 <div className="max-lg:rounded-card max-lg:border max-lg:border-line max-lg:bg-surface max-lg:shadow-md">
+                  <div className="flex items-center">
                   <button
                     type="button"
                     aria-expanded={editing}
                     onClick={() => setEditing(!editing)}
-                    className="flex min-h-12 w-full items-center gap-2 text-left max-lg:px-3.5"
+                    className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left max-lg:pl-3.5"
                   >
                     <MapPin className="size-5 shrink-0 text-accent" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate text-lg font-semibold">
@@ -227,6 +244,10 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
                       {editing ? <X className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
                     </span>
                   </button>
+                  <IconButton label="Use my location" variant="quiet" disabled={busy !== null} onClick={search.searchDevice} className="max-lg:mr-0.5 lg:-mr-3.5">
+                    <LocateFixed className={`size-5 ${busy === "locating" ? "animate-pulse" : ""}`} aria-hidden="true" />
+                  </IconButton>
+                  </div>
                   {editing && <div className="pt-1 pb-3 max-lg:px-3.5">{form(false)}</div>}
                 </div>
                 <div className="max-lg:rounded-control max-lg:shadow-md">
@@ -431,12 +452,14 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
           onClose={() => setComparing(false)}
         />
       )}
+      {discountDraft && <DiscountDialog draft={discountDraft} onClose={() => setDiscountDraft(null)} />}
       {draft && <FillUpDialog draft={draft} onClose={() => setDraft(null)} />}
       <Toaster />
 
       {open && (
         <StationDialog
           station={open}
+          listed={search.result!.stations.find((s) => s.id === open.id) ?? open}
           reference={nearestPriced(result!.stations, grade)}
           grade={grade}
           now={now}
@@ -446,6 +469,7 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
           comparing={comparedIds.includes(open.id)}
           onToggleCompare={() => toggleCompare(open)}
           onLog={() => logAt(open)}
+          onDiscount={() => discountAt(open)}
           onHide={() => hide(open)}
           onToggleSaved={() =>
             setSavedIds(savedIds.includes(open.id) ? savedIds.filter((id) => id !== open.id) : [open.id, ...savedIds].slice(0, 200))
@@ -461,9 +485,9 @@ export function GasApp({ mode, usingMockServer, mapConfig, initialView, startAdd
 
 /**
  * Fills the map the first time it is shown: the device's location if the user already
- * allowed it, otherwise their last typed search. Never triggers a permission prompt.
+ * allowed it, otherwise their last typed search, otherwise the sample place. Never triggers a permission prompt.
  */
-function useOpeningSearch(mapShown: boolean, searchDevice: () => void, searchText: (query: string) => void) {
+function useOpeningSearch(mapShown: boolean, searchDevice: () => void, searchText: (query: string) => void, sample: string | null) {
   const done = useRef(false);
   useEffect(() => {
     if (done.current || !mapShown) return; // opening to another screen shouldn't use up a search
@@ -477,9 +501,9 @@ function useOpeningSearch(mapShown: boolean, searchDevice: () => void, searchTex
       } catch {
         // Storage blocked or corrupt: show the search form.
       }
-      if (last) searchText(last);
+      if (last ?? sample) searchText((last ?? sample)!);
     })();
-  }, [mapShown, searchDevice, searchText]);
+  }, [mapShown, searchDevice, searchText, sample]);
 }
 
 /** Height of the bar floating over the map. Zero on large screens, where nothing overlaps it. */

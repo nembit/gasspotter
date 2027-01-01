@@ -100,6 +100,31 @@ export function fillUpStats(list: FillUp[], today: string): FillUpStats {
   };
 }
 
+export interface TrendPoint { id: string; date: string; value: number }
+
+/** Price paid each time, oldest first. Only the fuel bought most, since grades can't be compared. */
+export function priceTrend(list: FillUp[]): { grade: FuelGrade; points: TrendPoint[] } | null {
+  const grade = [...FUEL_GRADES].sort((a, b) => list.filter((f) => f.grade === b).length - list.filter((f) => f.grade === a).length)[0];
+  const points = newestFirst(list).reverse().filter((f) => f.grade === grade).map((f) => ({ id: f.id, date: f.date, value: f.priceMills }));
+  return points.length >= 2 ? { grade, points } : null;
+}
+
+export function mpgTrend(list: FillUp[], stats: FillUpStats): TrendPoint[] {
+  return newestFirst(list).reverse().flatMap((f) => {
+    const value = stats.mpgById.get(f.id);
+    return value === undefined ? [] : [{ id: f.id, date: f.date, value }];
+  });
+}
+
+/** How far the last tank's MPG fell below the ones before, as a percentage. Null unless it is a clear drop. */
+export function mpgDrop(points: TrendPoint[]): number | null {
+  const before = points.slice(-7, -1);
+  if (before.length < 3) return null;
+  const usual = before.reduce((sum, p) => sum + p.value, 0) / before.length;
+  const drop = Math.round((1 - points.at(-1)!.value / usual) * 100);
+  return drop >= 15 ? drop : null;
+}
+
 /** Opens in any spreadsheet. Text that could run as a formula there is made harmless. */
 export function toCsv(list: FillUp[], vehicleName: (id: string | null) => string): string {
   const cell = (v: string | number) => {

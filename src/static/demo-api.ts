@@ -1,3 +1,4 @@
+import { KEYS } from "@/lib/backup";
 import { withBase } from "@/lib/base-path";
 import { applyReport, REPORT_LIFETIME_MS, summarizeReports, type StoredReport } from "@/lib/reports";
 import { FUEL_GRADES, type CommunityReport, type FuelGrade, type SearchRequest, type SearchResult } from "@/lib/types";
@@ -8,7 +9,7 @@ import { loadZips } from "./zipcodes";
 
 /** What the server's API does in demo mode, done in the browser. Loaded on the first search. */
 const provider = createDemoProvider();
-const REPORTS = "gas:demo-reports";
+const REPORTS = KEYS.demoReports;
 const DEVICE = "this-browser";
 
 let ready: Promise<void> | undefined;

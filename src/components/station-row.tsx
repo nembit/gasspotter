@@ -1,5 +1,6 @@
 "use client";
-import { Navigation, NotebookPen, Star, Target, Users } from "lucide-react";
+import { IdCard, Navigation, NotebookPen, Star, Tag, Target, Users } from "lucide-react";
+import { isMembersOnly } from "@/lib/discounts";
 import { directionsUrl } from "@/lib/directions";
 import { versusAverage } from "@/lib/filters";
 import { formatMiles } from "@/lib/geo";
@@ -57,6 +58,18 @@ export function StationRow({ station, grade, now, saved, average, tripMills, onD
           {price && <Freshness observedAt={price.observedAt} now={now} short />}
           {station.status === "temporarily_closed" && <span className="font-medium text-warn">Temporarily closed</span>}
         </p>
+        {station.discountMills !== undefined && price && (
+          <p className="flex items-center gap-1 text-sm text-accent">
+            <Tag className="size-3.5 shrink-0" aria-hidden="true" />
+            Includes your {station.discountMills / 10}¢ off
+          </p>
+        )}
+        {isMembersOnly(station.name) && (
+          <p className="flex items-center gap-1 text-sm text-muted">
+            <IdCard className="size-3.5 shrink-0" aria-hidden="true" />
+            Usually members only
+          </p>
+        )}
         {standing && <p className="text-sm text-muted">{standing}</p>}
         {onTarget && (
           <p className="flex items-center gap-1 text-sm font-medium text-accent">

@@ -98,7 +98,16 @@ Edit `src/config/brand.ts`. For the icons, edit the color in `scripts/make-icons
 - Directions in Google Maps, Apple Maps or Waze, sharing, and a "worth the drive?" calculator
 - Price reports from drivers
 
-**Fill-ups**
+**Trip planner** (demo mode only)
+- Cheapest fuel stops between two places and how much to buy at each, based on your tank, MPG and fuel level
+
+**Discounts**
+- Your loyalty discounts are taken off before stations are ranked. Warehouse clubs are marked and can be hidden
+
+**Car log**
+- Import from CSV files (Fuelly's format, this app's export, and others where the columns can be recognized) and export to CSV
+- Price and MPG trend, with a warning when MPG drops clearly
+- Insurance, repairs, parking and other costs next to gas over the last 12 months
 - Spending by month against a budget, real MPG between full tanks, cost per mile, expected next fill-up
 - Service reminders by mileage, and spreadsheet export
 
@@ -106,7 +115,7 @@ Edit `src/config/brand.ts`. For the icons, edit the color in `scripts/make-icons
 
 **Settings:** vehicles, named places, target price, light or dark theme, backup and restore
 
-It can be installed, and opens offline in production builds. Offline, the fill-up log, tools and settings work; searching needs a connection.
+It can be installed, and opens offline in production builds. Offline, the car log, calculators and settings work. Searching needs a connection, except on the demo site after one search.
 
 **Deferred:** accounts and stronger abuse checks for reports, a database, photo recognition, licensed data, notifications.
 

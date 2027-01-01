@@ -4,15 +4,22 @@ import { cashOrCredit, compareCars, forBudget, tripFuel } from "@/lib/calculator
 import { formatDollars, formatPrice } from "@/lib/price";
 import { useActiveVehicle } from "@/lib/use-active-vehicle";
 import { usePreferences } from "@/lib/user-data";
+import { TripPlanner } from "./trip-planner";
 import { Card, Page } from "./ui/card";
 import { NumberField, PriceField, Switch } from "./ui/field";
 
-/** Four calculators that start from the driver's own car and the best price on the map. */
-export function ToolsView({ priceMills }: { priceMills: number | null }) {
+/** The trip planner, then four calculators that start from the driver's own car and the best price on the map. */
+export function ToolsView({ priceMills, canPlan }: {
+  priceMills: number | null;
+  /** Planning takes dozens of searches, which a live allowance can't cover. */
+  canPlan: boolean;
+}) {
   const start = priceMills ?? 3199;
   return (
     <Page title="Tools">
-      <p className="-mt-2 mb-5 text-muted">
+      {canPlan && <div className="mb-8"><TripPlanner /></div>}
+      {canPlan && <h2 className="mb-3 font-sign text-2xl leading-none font-bold">Calculators</h2>}
+      <p className={`${canPlan ? "" : "-mt-2 "}mb-5 text-muted`}>
         {priceMills === null
           ? "Prices start at an example of $3.199. Search the map to use a real one."
           : `Prices start at ${formatPrice(priceMills)}, the best on your map.`}

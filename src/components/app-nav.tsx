@@ -6,7 +6,7 @@ export type View = (typeof VIEWS)[number];
 
 const ITEMS = [
   { view: "map", label: "Map", Icon: MapIcon },
-  { view: "log", label: "Fill-ups", Icon: ReceiptText },
+  { view: "log", label: "Car log", Icon: ReceiptText },
   { view: "tools", label: "Tools", Icon: Calculator },
   { view: "settings", label: "Settings", Icon: Settings },
 ] as const;

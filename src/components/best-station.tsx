@@ -1,5 +1,6 @@
 "use client";
 import { Navigation } from "lucide-react";
+import { isMembersOnly } from "@/lib/discounts";
 import { directionsUrl } from "@/lib/directions";
 import { formatMiles } from "@/lib/geo";
 import { formatDollars } from "@/lib/price";
@@ -36,6 +37,11 @@ export function BestStation({ pick, grade, now, trip, onDetails }: {
             <span>{formatMiles(station.distanceMiles)}</span>
             <Freshness observedAt={price.observedAt} now={now} onSign short />
           </p>
+          {(station.discountMills !== undefined || isMembersOnly(station.name)) && (
+            <p className="text-sm font-medium">
+              {[station.discountMills !== undefined && `Includes your ${station.discountMills / 10}¢ off`, isMembersOnly(station.name) && "Usually members only"].filter(Boolean).join(". ")}
+            </p>
+          )}
           {trip && <p className="text-sm font-medium">{formatDollars(tripCost(station, grade, trip))} with the drive</p>}
         </div>
       </div>

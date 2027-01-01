@@ -1,6 +1,7 @@
 "use client";
-import { ExternalLink, EyeOff, ReceiptText, Scale, Share2, Star } from "lucide-react";
+import { ExternalLink, EyeOff, ReceiptText, Scale, Share2, Star, Tag } from "lucide-react";
 import type { ReactNode } from "react";
+import { isMembersOnly } from "@/lib/discounts";
 import { directionsUrl, googleDirectionsUrl } from "@/lib/directions";
 import { versusAverage, type AreaPrices } from "@/lib/filters";
 import { formatMiles } from "@/lib/geo";
@@ -12,13 +13,15 @@ import { Freshness } from "./freshness";
 import { Price } from "./price";
 import { PriceReport } from "./price-report";
 import { SavingsCalculator } from "./savings-calculator";
-import { buttonStyle, IconButton } from "./ui/button";
+import { Button, buttonStyle, IconButton } from "./ui/button";
 import { TextArea } from "./ui/field";
 import { Modal } from "./ui/modal";
 import { toast } from "./ui/toast";
 
-export function StationDialog({ station, reference, area, grade, now, preferences, saved, comparing, onToggleSaved, onToggleCompare, onLog, onHide, onReported, onPreferences, onClose }: {
+export function StationDialog({ station, listed, reference, area, grade, now, preferences, saved, comparing, onToggleSaved, onToggleCompare, onLog, onDiscount, onHide, onReported, onPreferences, onClose }: {
   station: Station;
+  /** The same station before the driver's own discount. */
+  listed: Station;
   /** Nearest station with a price for this grade. */
   reference: Station | null;
   area: AreaPrices | null;
@@ -30,6 +33,7 @@ export function StationDialog({ station, reference, area, grade, now, preference
   onToggleSaved: () => void;
   onToggleCompare: () => void;
   onLog: () => void;
+  onDiscount: () => void;
   onHide: () => void;
   onReported: (grade: FuelGrade, report: CommunityReport) => void;
   onPreferences: (next: Preferences) => void;
@@ -70,6 +74,8 @@ export function StationDialog({ station, reference, area, grade, now, preference
       <p className="text-sm text-muted">About {formatMiles(station.distanceMiles)} in a straight line. The drive will be longer.</p>
       {station.status === "temporarily_closed" && <p className="mt-2 font-medium text-warn">Reported as temporarily closed</p>}
 
+      {isMembersOnly(station.name) && <p className="mt-2 text-sm text-muted">Warehouse clubs usually sell gas to members only.</p>}
+
       <dl className="mt-4 divide-y divide-line border-y border-line">
         {FUEL_GRADES.map((g) => {
           const p = station.prices[g];
@@ -93,6 +99,17 @@ export function StationDialog({ station, reference, area, grade, now, preference
           );
         })}
       </dl>
+      {station.discountMills === undefined ? (
+        <Button variant="quiet" className="mt-1 w-full" onClick={onDiscount}>
+          <Tag className="size-4.5" aria-hidden="true" />
+          I get a discount here
+        </Button>
+      ) : (
+        <p className="mt-3 flex items-center gap-2 font-medium text-accent">
+          <Tag className="size-4.5 shrink-0" aria-hidden="true" />
+          These include your {station.discountMills / 10}¢ off a gallon
+        </p>
+      )}
       <p className="mt-3 text-sm text-muted">
         {isDemo ? (
           "This station is fictional, and so are its prices. Directions lead to a made-up spot on the map."
@@ -144,7 +161,7 @@ export function StationDialog({ station, reference, area, grade, now, preference
         </a>
       )}
 
-      <PriceReport station={station} initialGrade={grade} now={now} onReported={onReported} />
+      <PriceReport station={listed} initialGrade={grade} now={now} onReported={onReported} />
 
       {reference && reference.id !== station.id && price && (
         <SavingsCalculator

@@ -44,6 +44,7 @@ export function FiltersDialog({ filters, name, count, onFilters, onName, onClose
           <Switch label="Hide outdated prices" hint="Older than three days, or with no date" checked={filters.hideOld} onChange={(hideOld) => set({ hideOld })} />
           <Switch label="Hide stations without a price" checked={filters.hideUnpriced} onChange={(hideUnpriced) => set({ hideUnpriced })} />
           <Switch label="Hide closed stations" checked={filters.hideClosed} onChange={(hideClosed) => set({ hideClosed })} />
+          <Switch label="Hide members-only stations" hint="Warehouse clubs such as Costco" checked={filters.hideClubs} onChange={(hideClubs) => set({ hideClubs })} />
         </div>
       </div>
     </Modal>

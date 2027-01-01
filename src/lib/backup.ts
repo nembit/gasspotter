@@ -11,6 +11,10 @@ export const KEYS = {
   garage: "gas:garage",
   service: "gas:service",
   fillUps: "gas:fill-ups",
+  expenses: "gas:expenses",
+  discounts: "gas:discounts",
+  /** Used only by the demo site without a server. */
+  demoReports: "gas:demo-reports",
 } as const;
 
 const FORMAT = "gas-backup";

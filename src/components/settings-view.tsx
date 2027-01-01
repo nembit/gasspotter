@@ -1,5 +1,5 @@
 "use client";
-import { Car, Home, Pencil, Plus } from "lucide-react";
+import { Car, Download, Home, Pencil, Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { brand } from "@/config/brand";
 import { createBackup, KEYS, readBackup } from "@/lib/backup";
@@ -11,9 +11,11 @@ import { newId } from "@/lib/id";
 import { MAP_APP_NAMES, MAP_APPS, type Place } from "@/lib/settings";
 import { GRADE_LABELS } from "@/lib/types";
 import { useActiveVehicle } from "@/lib/use-active-vehicle";
+import { useInstall } from "@/lib/use-install";
 import { writeStored } from "@/lib/use-stored-state";
 import { useFillUps, useHiddenIds, usePlaces, useRecents, useSettings } from "@/lib/user-data";
 import { GRADE_OPTIONS } from "./fill-up-dialog";
+import { DiscountsCard } from "./discounts";
 import { Button, IconButton } from "./ui/button";
 import { Card, Page } from "./ui/card";
 import { NumberField, PriceField, TextField } from "./ui/field";
@@ -32,11 +34,13 @@ const MAP_OPTIONS = MAP_APPS.map((value) => ({ value, label: MAP_APP_NAMES[value
 export function SettingsView({ now }: { now: number }) {
   const [settings, setSettings] = useSettings();
   const [hidden, setHidden] = useHiddenIds();
+  const install = useInstall();
   return (
     <Page title="Settings">
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <VehiclesCard now={now} />
+          <DiscountsCard />
           <PlacesCard />
         </div>
         <div className="space-y-4">
@@ -55,7 +59,7 @@ export function SettingsView({ now }: { now: number }) {
                 maxLength={5}
                 value={settings.budget ?? ""}
                 onChange={(e) => setSettings({ ...settings, budget: Number(e.target.value) > 0 ? Math.floor(Number(e.target.value)) : null })}
-                hint="Shown with your fill-ups"
+                hint="Shown in your car log"
               />
             </div>
           </Card>
@@ -63,6 +67,15 @@ export function SettingsView({ now }: { now: number }) {
             <div className="space-y-4">
               <Segmented legend="Appearance" name="theme" options={THEME_OPTIONS} value={settings.theme} onChange={(theme) => setSettings({ ...settings, theme })} />
               <Select label="Open directions in" options={MAP_OPTIONS} value={settings.mapApp} onChange={(mapApp) => setSettings({ ...settings, mapApp })} />
+              {install?.kind === "button" && (
+                <Button className="w-full" onClick={install.install}>
+                  <Download className="size-5" aria-hidden="true" />
+                  Install {brand.name}
+                </Button>
+              )}
+              {install?.kind === "iphone" && (
+                <p className="text-sm text-muted">To add {brand.name} to your home screen, tap Share in Safari, then “Add to Home Screen”.</p>
+              )}
               {hidden.length > 0 && (
                 <div className="flex items-center justify-between gap-3">
                   <p>{hidden.length} hidden {hidden.length === 1 ? "station" : "stations"}</p>
@@ -322,7 +335,7 @@ function DataCard({ now }: { now: number }) {
     toast("Backup restored", { label: "Undo", run: () => writeStored(before) });
   };
   return (
-    <Card title="Your data" hint="Everything above, and your fill-ups, stays in this browser. Save a backup before changing phones or clearing it">
+    <Card title="Your data" hint="Everything above, and your car log, stays in this browser. Save a backup before changing phones or clearing it">
       <input
         ref={picker}
         type="file"

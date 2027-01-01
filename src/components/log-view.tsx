@@ -1,17 +1,20 @@
 "use client";
-import { Download, Fuel, Plus, Wrench } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Download, Fuel, Plus, Upload, Wrench } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { brand } from "@/config/brand";
 import { formatDate, localDate, monthName, monthShort } from "@/lib/dates";
 import { downloadFile } from "@/lib/files";
-import { costOf, fillUpStats, newestFirst, toCsv, type FillUpStats } from "@/lib/fill-ups";
+import { costOf, fillUpStats, newestFirst, toCsv, type FillUp, type FillUpStats } from "@/lib/fill-ups";
+import { importLog, withoutDuplicates } from "@/lib/import-log";
 import { milesUntilDue, type ServiceItem } from "@/lib/garage";
 import { newId } from "@/lib/id";
 import { formatDollars, formatPrice } from "@/lib/price";
 import { GRADE_LABELS } from "@/lib/types";
-import { useFillUps, useGarage, useService, useSettings } from "@/lib/user-data";
+import { useFillUps, useGarage, usePreferences, useService, useSettings } from "@/lib/user-data";
+import { ExpensesCard } from "./expenses-card";
 import { FillUpDialog, type FillUpDraft } from "./fill-up-dialog";
-import { Button } from "./ui/button";
+import { TrendCard } from "./trend-card";
+import { Button, type ButtonVariant } from "./ui/button";
 import { Card, CARD, Page, Stat } from "./ui/card";
 import { NumberField, TextField } from "./ui/field";
 import { Modal } from "./ui/modal";
@@ -41,7 +44,7 @@ export function LogView({ now }: { now: number }) {
 
   return (
     <Page
-      title="Fill-ups"
+      title="Car log"
       action={
         <Button variant="primary" onClick={() => setDraft({})}>
           <Plus className="size-5" aria-hidden="true" />
@@ -67,6 +70,7 @@ export function LogView({ now }: { now: number }) {
             <p className="mt-1 text-muted">
               See what you spend each month. Add your odometer reading too, and after two full tanks you’ll see your real MPG. Entries stay in this browser.
             </p>
+            <ImportButton variant="secondary" className="mt-4 w-full" label="Bring in a log from another app" />
           </section>
         ) : (
           <div className="space-y-4">
@@ -88,23 +92,31 @@ export function LogView({ now }: { now: number }) {
                 </p>
               )}
             </section>
+            <TrendCard fillUps={shown} stats={stats} oneCar={chosen !== ALL || new Set(shown.map((f) => f.vehicleId)).size === 1} />
             <ServiceCard />
+            <ExpensesCard fillUps={shown} vehicleId={chosen === ALL ? null : chosen} today={today} />
           </div>
         )}
 
         {shown.length === 0 ? (
-          <ServiceCard />
+          <div className="space-y-4">
+            <ServiceCard />
+            <ExpensesCard fillUps={shown} vehicleId={chosen === ALL ? null : chosen} today={today} />
+          </div>
         ) : (
           <section>
             <div className="mb-2 flex min-h-12 items-center justify-between">
               <h2 className="text-lg font-semibold">{shown.length} {shown.length === 1 ? "entry" : "entries"}</h2>
-              <Button
-                variant="quiet"
-                onClick={() => downloadFile(`${brand.name.toLowerCase()}-fill-ups-${today}.csv`, toCsv(shown, nameOf), "text/csv")}
-              >
-                <Download className="size-5" aria-hidden="true" />
-                Spreadsheet
-              </Button>
+              <div className="flex">
+                <ImportButton variant="quiet" label="Import" />
+                <Button
+                  variant="quiet"
+                  onClick={() => downloadFile(`${brand.name.toLowerCase()}-fill-ups-${today}.csv`, toCsv(shown, nameOf), "text/csv")}
+                >
+                  <Download className="size-5" aria-hidden="true" />
+                  Export
+                </Button>
+              </div>
             </div>
             <ul className={`${CARD} divide-y divide-line overflow-hidden`}>
               {rows.map((f) => {
@@ -136,6 +148,46 @@ export function LogView({ now }: { now: number }) {
       </div>
       {draft && <FillUpDialog draft={draft} onClose={() => setDraft(null)} />}
     </Page>
+  );
+}
+
+/** Adds fill-ups from a spreadsheet saved by this or another app. The file never leaves the browser. */
+function ImportButton({ label, variant, className }: { label: string; variant: ButtonVariant; className?: string }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [fillUps, setFillUps] = useFillUps();
+  const [garage] = useGarage();
+  const [preferences] = usePreferences();
+  const read = async (file: File) => {
+    const byName = (name: string) =>
+      garage.vehicles.find((v) => v.name.toLowerCase() === name.toLowerCase())?.id ?? garage.activeId;
+    const log = file.size < 10_000_000 ? importLog(await file.text(), byName, preferences.grade) : null;
+    if (!log) return toast("Couldn’t find dates and gallons in that file. Save it as CSV and try again");
+    const added = withoutDuplicates(log.fillUps, fillUps).map((f): FillUp => ({ ...f, id: newId() }));
+    const repeats = log.fillUps.length - added.length;
+    const rest = [repeats > 0 && `${repeats} already here`, log.skipped > 0 && `${log.skipped} unreadable`].filter(Boolean).join(", ");
+    if (added.length === 0) return toast(rest ? `Nothing added: ${rest}` : "That file has no fill-ups");
+    setFillUps([...added, ...fillUps]);
+    toast(`${added.length} ${added.length === 1 ? "fill-up" : "fill-ups"} added${rest && ` (${rest})`}`, { label: "Undo", run: () => setFillUps(fillUps) });
+  };
+  return (
+    <>
+      <input
+        ref={picker}
+        type="file"
+        accept=".csv,text/csv,text/plain"
+        aria-label={label}
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void read(file);
+        }}
+      />
+      <Button variant={variant} className={className} onClick={() => picker.current?.click()}>
+        <Upload className="size-5" aria-hidden="true" />
+        {label}
+      </Button>
+    </>
   );
 }
 

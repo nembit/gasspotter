@@ -28,6 +28,14 @@
 
 **Saved stations are IDs only**, so nothing from Google is kept beyond what its terms allow.
 
+**Discounts change the price itself.** A driver's loyalty discounts are taken off before anything is ranked or drawn, so the map, list and totals agree. Each such price says it includes the discount, and price reports compare against the original.
+
+**The trip planner works along a straight line** with a fifth added for roads, because real routes need a paid routing service. It is hidden in live mode: one trip takes dozens of searches, and Google's 20-station cap would leave gaps. `src/lib/route-plan.ts` finds the cheapest plan that never drops below a tenth of a tank, and adds a stop only if it saves about $3.
+
+**Imported logs are matched by column name**, tested against Fuelly's documented columns and this app's own export. Other apps' files are read on a best-effort basis.
+
+**Members-only stations are recognized by name**, since no data source says so.
+
 **One set of controls.** Every button, field, dropdown, switch, date picker and dialog comes from `src/components/ui/`. Nothing uses the browser's default look, so a new screen should use these instead of styling its own.
 
 **Personal data stays in the browser.** Fill-ups, vehicles, notes and settings are in `localStorage`, listed in `src/lib/backup.ts`. Each has a parser that drops damaged entries, which also makes restoring a backup safe.

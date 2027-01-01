@@ -201,3 +201,15 @@ label:has(input[type="radio"]:focus-visible) {
     opacity: 0.45;
   }
 }
+
+/* Road joining the stops of a planned trip, behind their mile markers. */
+.route-line {
+  position: relative;
+}
+.route-line::before {
+  content: "";
+  position: absolute;
+  inset: 20px auto 20px 23px;
+  width: 2px;
+  background: repeating-linear-gradient(var(--muted) 0 8px, transparent 8px 14px);
+}

@@ -13,9 +13,9 @@ export function formatPrice(mills: number): string {
   return main + (tenth ?? "");
 }
 
-/** Dollar amount rounded to cents, e.g. "$3.71" or "−$0.42". */
+/** Dollar amount rounded to cents, e.g. "$3.71", "−$0.42" or "$1,240.50". */
 export function formatDollars(mills: number): string {
   const cents = Math.round(Math.abs(mills) / 10);
   const sign = mills < 0 && cents > 0 ? "−" : "";
-  return `${sign}$${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+  return `${sign}$${Math.floor(cents / 100).toLocaleString("en-US")}.${String(cents % 100).padStart(2, "0")}`;
 }

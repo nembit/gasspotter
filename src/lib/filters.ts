@@ -1,3 +1,4 @@
+import { isMembersOnly } from "./discounts";
 import { getFreshness } from "./freshness";
 import { isPlausiblePrice } from "./reports";
 import type { FuelGrade, Station } from "./types";
@@ -6,10 +7,11 @@ export interface Filters {
   hideOld: boolean;
   hideUnpriced: boolean;
   hideClosed: boolean;
+  hideClubs: boolean;
   maxMills: number | null;
 }
 
-export const NO_FILTERS: Filters = { hideOld: false, hideUnpriced: false, hideClosed: false, maxMills: null };
+export const NO_FILTERS: Filters = { hideOld: false, hideUnpriced: false, hideClosed: false, hideClubs: false, maxMills: null };
 
 export function parseFilters(raw: unknown): Filters {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -17,12 +19,13 @@ export function parseFilters(raw: unknown): Filters {
     hideOld: r.hideOld === true,
     hideUnpriced: r.hideUnpriced === true,
     hideClosed: r.hideClosed === true,
+    hideClubs: r.hideClubs === true,
     maxMills: typeof r.maxMills === "number" && isPlausiblePrice(r.maxMills) ? r.maxMills : null,
   };
 }
 
 export const countFilters = (f: Filters, name: string) =>
-  Number(f.hideOld) + Number(f.hideUnpriced) + Number(f.hideClosed) + Number(f.maxMills !== null) + Number(name.trim() !== "");
+  Number(f.hideOld) + Number(f.hideUnpriced) + Number(f.hideClosed) + Number(f.hideClubs) + Number(f.maxMills !== null) + Number(name.trim() !== "");
 
 /** A price limit also drops stations without a price, since they can't be known to meet it. */
 export function applyFilters(stations: Station[], grade: FuelGrade, f: Filters, name: string, hidden: string[], now: number): Station[] {
@@ -32,6 +35,7 @@ export function applyFilters(stations: Station[], grade: FuelGrade, f: Filters, 
     if (hidden.includes(s.id)) return false;
     if (wanted && !`${s.name} ${s.address ?? ""}`.toLowerCase().includes(wanted)) return false;
     if (f.hideClosed && s.status === "temporarily_closed") return false;
+    if (f.hideClubs && isMembersOnly(s.name)) return false;
     if (f.hideUnpriced && !price) return false;
     if (f.maxMills !== null && !(price && price.priceMills <= f.maxMills)) return false;
     if (f.hideOld && price) {

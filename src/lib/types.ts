@@ -57,6 +57,8 @@ export interface Station {
   prices: Partial<Record<FuelGrade, PriceObservation>>;
   /** Driver reports, whether or not they replaced the listed price. */
   reports?: Partial<Record<FuelGrade, CommunityReport>>;
+  /** Taken off every price above, because of the driver's own loyalty cards. */
+  discountMills?: number;
   mapsUri: string | null;
   attributions: { name: string; uri: string | null }[];
 }
